@@ -6,7 +6,7 @@ export interface RateLimitResult {
 }
 
 export interface RedisEval {
-  eval(script: string, numkeys: number, ...args: string[]): Promise<[number, number]>;
+  eval(script: string, numkeys: number, ...args: string[]): Promise<unknown>;
 }
 
 const SCRIPT = `

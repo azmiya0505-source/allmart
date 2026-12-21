@@ -217,7 +217,7 @@ export function MobileDrawer({
               ) : (
                 <div className="flex flex-col gap-2">
                   <Link
-                    href="/register"
+                    href="/login"
                     onClick={closeDrawer}
                     className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border-strong bg-surface px-3 text-center text-body-sm font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                   >

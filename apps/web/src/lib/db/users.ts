@@ -60,6 +60,18 @@ export async function createUser(db: Db, input: {
   return user;
 }
 
+export async function updateUserPassword(
+  db: Db,
+  phone: string,
+  passwordHash: string,
+): Promise<boolean> {
+  const result = await db.collection('users').updateOne(
+    { phone },
+    { $set: { passwordHash, updatedAt: new Date() } },
+  );
+  return result.matchedCount > 0;
+}
+
 export function isDuplicateKeyError(error: unknown): boolean {
   if (error && typeof error === 'object' && 'code' in error) {
     return (error as { code: number }).code === 11000;

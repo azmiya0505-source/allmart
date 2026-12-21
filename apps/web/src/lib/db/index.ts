@@ -3,6 +3,7 @@ import {
   findUserByPhone,
   findUserByEmail,
   createUser,
+  updateUserPassword,
   isDuplicateKeyError,
   ensureUserIndexes,
 } from './users';
@@ -44,6 +45,7 @@ export {
   findUserByPhone,
   findUserByEmail,
   createUser,
+  updateUserPassword,
   isDuplicateKeyError,
   ensureUserIndexes,
   type User,
