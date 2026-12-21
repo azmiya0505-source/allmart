@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-label="Compact hatchback car">
+  <rect width="640" height="480" fill="#F3F0EB"/>
+  <path d="M120 295 L165 210 L290 190 L420 190 L495 255 L525 295 Z" fill="#FFFFFF" stroke="#1C1A17" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M195 218 L285 204 H360 V252 H175 Z" fill="#E3F1EF"/>
+  <path d="M376 204 H412 L462 252 H376 Z" fill="#E3F1EF"/>
+  <circle cx="210" cy="315" r="44" fill="#1C1A17"/>
+  <circle cx="210" cy="315" r="18" fill="#E3DED6"/>
+  <circle cx="445" cy="315" r="44" fill="#1C1A17"/>
+  <circle cx="445" cy="315" r="18" fill="#E3DED6"/>
+</svg>

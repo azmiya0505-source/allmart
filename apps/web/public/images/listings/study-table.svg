@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-label="Wooden study table">
+  <rect width="640" height="480" fill="#F3F0EB"/>
+  <rect x="130" y="190" width="380" height="26" rx="6" fill="#8A5A00"/>
+  <rect x="155" y="216" width="24" height="170" rx="4" fill="#5E5850"/>
+  <rect x="461" y="216" width="24" height="170" rx="4" fill="#5E5850"/>
+  <rect x="360" y="216" width="110" height="72" rx="4" fill="#E3DED6" stroke="#8A8379" stroke-width="4"/>
+  <line x1="395" y1="252" x2="435" y2="252" stroke="#5E5850" stroke-width="6" stroke-linecap="round"/>
+</svg>

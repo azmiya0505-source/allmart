@@ -316,6 +316,80 @@ export const en = {
       },
     },
   },
+  home: {
+    pageTitle: 'AllMart – Buy and sell anything, near you',
+    hero: {
+      heading: 'Buy and sell anything, near you.',
+      subtext: 'Type it. List it. Sell it.',
+      searchPlaceholder: 'Search phones, cars, furniture, jobs…',
+      searchKeywordLabel: 'What are you looking for?',
+      searchCategoryLabel: 'Category',
+      searchLocationLabel: 'Location',
+      searchButton: 'Search',
+      quickChipsLabel: 'Popular categories',
+      quickChips: {
+        mobiles: 'Mobiles',
+        cars: 'Cars',
+        furniture: 'Furniture',
+        laptops: 'Laptops',
+        bikes: 'Bikes',
+        jobs: 'Jobs',
+      },
+    },
+    categoriesSection: {
+      heading: 'Browse by category',
+      viewAll: 'View all',
+    },
+    recommendations: {
+      heading: 'Fresh recommendations in {city}',
+      headingAllIndia: 'Fresh recommendations across India',
+      viewAll: 'View all',
+      featuredBadge: 'Featured',
+      addToFavourites: 'Save {title} to favourites',
+      removeFromFavourites: 'Remove {title} from favourites',
+      loadingLabel: 'Loading recommendations',
+      emptyHeading: 'No listings here yet',
+      emptyMessage: 'Try switching to All India or check back shortly for new ads in {city}.',
+      emptyAction: 'Browse all listings',
+      errorHeading: 'Could not load listings',
+      errorMessage: 'Something went wrong while loading recommendations. Please try again.',
+      retryButton: 'Retry',
+    },
+    safety: {
+      heading: 'Safety and how it works',
+      subtitle: 'AllMart connects buyers and sellers directly across India.',
+      directPaymentNotice:
+        'Payment and handover happen directly between buyer and seller. Inspect items carefully before you pay.',
+      safetyTipsLink: 'Read safety tips',
+      steps: {
+        postTitle: 'Post your ad',
+        postDetail: 'Add clear photos, a fair price in ₹, and your locality.',
+        chatTitle: 'Chat with buyers',
+        chatDetail: 'Answer questions and negotiate offers inside AllMart chat.',
+        meetTitle: 'Meet in a public place',
+        meetDetail: 'Inspect the item in person and complete payment directly.',
+      },
+    },
+    postAdBanner: {
+      heading: 'Got something to sell? Post your ad in 60 seconds.',
+      subtext: 'Reach verified local buyers near you with no commission fees.',
+      button: 'Post an item',
+    },
+    trending: {
+      heading: 'Trending searches',
+      items: {
+        iphone14: 'iPhone 14',
+        twoBhkRent: '2BHK for rent',
+        usedCars: 'Used cars',
+        ps5: 'PS5',
+        studyTable: 'Study table',
+      },
+    },
+  },
+  itemDetail: {
+    placeholderDetail: 'Listing details, photo gallery, chat, and make-offer actions are coming soon.',
+    listingIdLabel: 'Listing ID',
+  },
 } as const;
 
 type DeepString<T> = {

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-label="Apartment interior">
+  <rect width="640" height="480" fill="#F3F0EB"/>
+  <path d="M140 230 L320 105 L500 230 V390 H140 Z" fill="#FFFFFF" stroke="#0B6B63" stroke-width="8" stroke-linejoin="round"/>
+  <rect x="280" y="280" width="80" height="110" rx="4" fill="#0B6B63"/>
+  <rect x="188" y="252" width="60" height="60" rx="4" fill="#E3F1EF" stroke="#8A8379" stroke-width="4"/>
+  <rect x="392" y="252" width="60" height="60" rx="4" fill="#E3F1EF" stroke="#8A8379" stroke-width="4"/>
+</svg>
