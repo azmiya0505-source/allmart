@@ -57,7 +57,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const storedHash = await redis.get(`otp:${normalizedMobile}`);
+    const storedHash = await redis.get<string>(`otp:${normalizedMobile}`);
     if (!storedHash) {
       return errorResponse(
         'OTP_EXPIRED',
@@ -70,7 +70,7 @@ export async function POST(request: Request): Promise<Response> {
 
     if (!valid) {
       const nextAttempts = attempts + 1;
-      await redis.set(attemptsKey, String(nextAttempts), 'EX', OTP_ATTEMPTS_TTL_SECONDS);
+      await redis.set(attemptsKey, String(nextAttempts), { ex: OTP_ATTEMPTS_TTL_SECONDS });
       const remaining = Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts);
       if (remaining === 0) {
         return errorResponse(

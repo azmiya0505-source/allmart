@@ -86,14 +86,14 @@ export async function POST(request: Request): Promise<Response> {
     if (existingUser) {
       const otp = generateOtp();
       const otpHash = hashOtp(otp);
-      await redis.set(`otp:${normalizedMobile}`, otpHash, 'EX', OTP_TTL_SECONDS);
+      await redis.set(`otp:${normalizedMobile}`, otpHash, { ex: OTP_TTL_SECONDS });
 
       const smsProvider = getSmsProvider();
       await smsProvider.sendOtp(phone, otp);
     }
 
     // Always set cooldown to prevent enumeration via timing
-    await redis.set(cooldownKey, '1', 'EX', RESEND_COOLDOWN_SECONDS);
+    await redis.set(cooldownKey, '1', { ex: RESEND_COOLDOWN_SECONDS });
 
     // Generic response: never reveal whether the number is registered
     return NextResponse.json({

@@ -107,10 +107,10 @@ export async function POST(request: Request): Promise<Response> {
       const attemptsRaw = await redis.get(attemptsKey);
       const attempts = attemptsRaw !== null ? Number(attemptsRaw) : 0;
       const nextAttempts = attempts + 1;
-      await redis.set(attemptsKey, String(nextAttempts), 'EX', LOCKOUT_TTL_SECONDS);
+      await redis.set(attemptsKey, String(nextAttempts), { ex: LOCKOUT_TTL_SECONDS });
 
       if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
-        await redis.set(lockoutKey, '1', 'EX', LOCKOUT_TTL_SECONDS);
+        await redis.set(lockoutKey, '1', { ex: LOCKOUT_TTL_SECONDS });
         return errorResponse(
           'RATE_LIMITED',
           'Too many attempts. Try again in 15 minutes.',

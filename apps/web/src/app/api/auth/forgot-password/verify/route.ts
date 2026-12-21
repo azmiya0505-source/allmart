@@ -49,7 +49,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const storedHash = await redis.get(`forgot-otp:${normalizedMobile}`);
+    const storedHash = await redis.get<string>(`forgot-otp:${normalizedMobile}`);
     if (!storedHash) {
       return errorResponse(
         'OTP_EXPIRED',
@@ -61,7 +61,7 @@ export async function POST(request: Request): Promise<Response> {
     const valid = compareOtp(otp, storedHash);
     if (!valid) {
       const nextAttempts = attempts + 1;
-      await redis.set(attemptsKey, String(nextAttempts), 'EX', OTP_ATTEMPTS_TTL_SECONDS);
+      await redis.set(attemptsKey, String(nextAttempts), { ex: OTP_ATTEMPTS_TTL_SECONDS });
       const remaining = Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts);
       if (remaining === 0) {
         return errorResponse(
@@ -76,7 +76,7 @@ export async function POST(request: Request): Promise<Response> {
     await redis.del(`forgot-otp:${normalizedMobile}`, attemptsKey);
 
     const resetToken = crypto.randomUUID();
-    await redis.set(`forgot-reset:${normalizedMobile}`, resetToken, 'EX', RESET_TOKEN_TTL_SECONDS);
+    await redis.set(`forgot-reset:${normalizedMobile}`, resetToken, { ex: RESET_TOKEN_TTL_SECONDS });
 
     return NextResponse.json({
       ok: true,
