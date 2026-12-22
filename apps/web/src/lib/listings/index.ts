@@ -4,11 +4,17 @@ import type { ApiErrorPayload, ListingSummary } from './types';
 export type {
   ApiErrorPayload,
   ListingCondition,
+  ListingDetail,
+  ListingImage,
+  ListingPriceType,
+  ListingPriceUnit,
   ListingsResult,
   ListingStatus,
   ListingSummary,
+  SellerSummary,
 } from './types';
-export { MOCK_FEATURED_LISTINGS } from './mock-listings';
+export { MOCK_FEATURED_LISTINGS, MOCK_LISTINGS } from './mock-listings';
+export { getListingById, getSimilarListings, isValidListingId } from './listing-store';
 
 export interface GetFeaturedListingsOptions {
   readonly limit?: number;
