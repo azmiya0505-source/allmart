@@ -19,17 +19,38 @@ export function getDb(): Promise<Db> {
 
   const uri = process.env.MONGODB_URI;
   if (!uri) {
-    throw new Error('MONGODB_URI is not set');
+    return Promise.reject(new Error('MONGODB_URI is not set'));
   }
 
-  const c = new MongoClient(uri);
+  const c = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
   client = c;
-  dbPromise = c.connect().then(() => {
-    const database = c.db('allmart');
-    return database;
-  });
+  dbPromise = c
+    .connect()
+    .then(() => c.db('allmart'))
+    .catch((err: unknown) => {
+      // Clear cached promise so subsequent requests can retry after transient/IP errors.
+      dbPromise = null;
+      client = null;
+      throw err;
+    });
 
   return dbPromise;
+}
+
+export function isDatabaseConnectionError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const connNames = new Set([
+    'MongoServerSelectionError',
+    'MongoNetworkError',
+    'MongoNetworkTimeoutError',
+    'MongoNotConnectedError',
+  ]);
+  return (
+    connNames.has(error.name) ||
+    error.message === 'MONGODB_URI is not set'
+  );
 }
 
 export async function dbDisconnect(): Promise<void> {

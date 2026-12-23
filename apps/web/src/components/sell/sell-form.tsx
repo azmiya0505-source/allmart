@@ -349,7 +349,7 @@ export function SellForm() {
         memberSince: new Date().toISOString(),
         responseTimeMinutes: 15,
         activeListingsCount: 1,
-        isVerified: true,
+        isVerified: false,
       },
     };
   };
@@ -392,7 +392,7 @@ export function SellForm() {
           memberSince: '2022-01-20T00:00:00.000Z',
           responseTimeMinutes: 15,
           activeListingsCount: 1,
-          isVerified: true,
+          isVerified: false,
         },
       });
 

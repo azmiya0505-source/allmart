@@ -38,7 +38,7 @@ const SELLERS = {
     memberSince: '2022-04-15T00:00:00.000Z',
     responseTimeMinutes: 15,
     activeListingsCount: 3,
-    isVerified: true,
+    isVerified: false,
   },
   priya: {
     id: 'usr_seller_priya',
@@ -47,7 +47,7 @@ const SELLERS = {
     memberSince: '2021-11-02T00:00:00.000Z',
     responseTimeMinutes: 30,
     activeListingsCount: 5,
-    isVerified: true,
+    isVerified: false,
   },
   vikram: {
     id: 'usr_seller_vikram',
@@ -65,7 +65,7 @@ const SELLERS = {
     memberSince: '2020-08-10T00:00:00.000Z',
     responseTimeMinutes: 20,
     activeListingsCount: 4,
-    isVerified: true,
+    isVerified: false,
   },
   // Matches MOCK_USER.id in mock-header-data.ts so logged-in preview can test owner view.
   demoOwner: {
@@ -75,7 +75,7 @@ const SELLERS = {
     memberSince: '2022-01-20T00:00:00.000Z',
     responseTimeMinutes: 10,
     activeListingsCount: 2,
-    isVerified: true,
+    isVerified: false,
   },
 } satisfies Record<string, SellerSummary>;
 

@@ -2,7 +2,7 @@ import { getSafeRelativePath } from '../safe-redirect';
 
 export interface VerifiedMobileGuardInput {
   readonly isLoggedIn: boolean;
-  readonly isMobileVerified: boolean;
+  readonly isMobileVerified?: boolean;
   readonly callbackUrl: string;
 }
 
@@ -11,13 +11,12 @@ export type VerifiedMobileGuardResult =
   | { readonly allowed: false; readonly redirectTo: string };
 
 /**
- * Reusable access guard per AUTH-classifieds.md:
- * - Logged-out visitors redirect to `/login?callbackUrl=<safe internal path>`.
- * - Logged-in users without a verified mobile redirect to `/complete-profile?callbackUrl=<safe internal path>`.
+ * Access guard for protected actions (such as `/sell` and chat).
+ * Keeps only the "must be logged in" check.
+ * TODO: Re-add email or mobile verification check here if verification is enabled later.
  */
 export function requireVerifiedMobile({
   isLoggedIn,
-  isMobileVerified,
   callbackUrl,
 }: VerifiedMobileGuardInput): VerifiedMobileGuardResult {
   const safeCallback = getSafeRelativePath(callbackUrl, '/sell');
@@ -27,13 +26,6 @@ export function requireVerifiedMobile({
     return {
       allowed: false,
       redirectTo: `/login?callbackUrl=${encodedCallback}`,
-    };
-  }
-
-  if (!isMobileVerified) {
-    return {
-      allowed: false,
-      redirectTo: `/complete-profile?callbackUrl=${encodedCallback}`,
     };
   }
 

@@ -96,7 +96,7 @@ export const MOCK_USER: MockUser = {
   name: 'Aarav Sharma',
   initials: 'AS',
   phoneDisplay: '+91 98765 43210',
-  isVerified: true,
+  isVerified: false,
 };
 
 export const INITIAL_MOCK_NOTIFICATIONS: readonly MockNotification[] = [

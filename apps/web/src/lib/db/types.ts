@@ -9,6 +9,7 @@ export interface User {
   passwordHash: string | undefined;
   emailVerifiedAt: Date | undefined;
   phoneVerifiedAt: Date | undefined;
+  mobileVerified: boolean;
   role: UserRole;
   accountStatus: AccountStatus;
   createdAt: Date;
@@ -20,7 +21,7 @@ export type SafeUser = {
   displayName: string;
   email: string | undefined;
   phone: string | undefined;
-  phoneVerifiedAt: Date | undefined;
+  mobileVerified: boolean;
   role: UserRole;
   accountStatus: AccountStatus;
   createdAt: Date;
@@ -32,7 +33,7 @@ export function toSafeUser(user: User): SafeUser {
     displayName: user.displayName,
     email: user.email,
     phone: user.phone,
-    phoneVerifiedAt: user.phoneVerifiedAt,
+    mobileVerified: user.mobileVerified ?? false,
     role: user.role,
     accountStatus: user.accountStatus,
     createdAt: user.createdAt,

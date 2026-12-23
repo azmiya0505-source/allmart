@@ -3,14 +3,29 @@ import { type User } from './types';
 
 export async function ensureUserIndexes(db: Db): Promise<void> {
   const collection = db.collection('users');
-  await collection.createIndex(
-    { phone: 1 },
-    { unique: true, partialFilterExpression: { phone: { $exists: true } } },
-  );
-  await collection.createIndex(
-    { email: 1 },
-    { unique: true, partialFilterExpression: { email: { $exists: true } } },
-  );
+  try {
+    await collection.createIndex(
+      { phone: 1 },
+      { unique: true, partialFilterExpression: { phone: { $exists: true } } },
+    );
+  } catch (error) {
+    // Ignore IndexOptionsConflict (85) / IndexKeySpecsConflict (86) if an index on phone already exists
+    const code = error && typeof error === 'object' && 'code' in error ? (error as { code: number }).code : 0;
+    if (code !== 85 && code !== 86) {
+      throw error;
+    }
+  }
+  try {
+    await collection.createIndex(
+      { email: 1 },
+      { unique: true, partialFilterExpression: { email: { $exists: true } } },
+    );
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? (error as { code: number }).code : 0;
+    if (code !== 85 && code !== 86) {
+      throw error;
+    }
+  }
 }
 
 export async function findUserByPhone(db: Db, phone: string): Promise<User | null> {
@@ -21,41 +36,43 @@ export async function findUserByEmail(db: Db, email: string): Promise<User | nul
   return (await db.collection('users').findOne({ email })) as unknown as User;
 }
 
-export async function createUser(db: Db, input: {
-  displayName: string;
-  phone: string;
-  email?: string;
-  passwordHash: string;
-}): Promise<User> {
+export async function createUser(
+  db: Db,
+  input: {
+    displayName: string;
+    phone?: string;
+    email?: string;
+    passwordHash?: string;
+  },
+): Promise<User> {
   const now = new Date();
   const user: User = {
     displayName: input.displayName,
-    phone: input.phone,
+    phone: input.phone ?? undefined,
     email: input.email ?? undefined,
-    passwordHash: input.passwordHash,
+    passwordHash: input.passwordHash ?? undefined,
     emailVerifiedAt: undefined,
-    phoneVerifiedAt: now,
+    phoneVerifiedAt: undefined,
+    mobileVerified: false,
     role: 'user',
     accountStatus: 'active',
     createdAt: now,
     updatedAt: now,
   };
 
-  const insertDoc = {
-    _id: undefined as unknown,
+  const insertDoc: Record<string, unknown> = {
     displayName: user.displayName,
-    phone: user.phone,
-    email: user.email,
-    passwordHash: user.passwordHash,
-    emailVerifiedAt: user.emailVerifiedAt,
-    phoneVerifiedAt: user.phoneVerifiedAt,
+    ...(user.phone !== undefined ? { phone: user.phone } : {}),
+    ...(user.email !== undefined ? { email: user.email } : {}),
+    ...(user.passwordHash !== undefined ? { passwordHash: user.passwordHash } : {}),
+    mobileVerified: user.mobileVerified,
     role: user.role,
     accountStatus: user.accountStatus,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
-  } as unknown as { [key: string]: unknown };
+  };
 
-  const result = await db.collection('users').insertOne(insertDoc as never);
+  const result = await db.collection('users').insertOne(insertDoc);
   user._id = result.insertedId as unknown;
   return user;
 }

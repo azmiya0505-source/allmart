@@ -1,29 +1,25 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
-import { redirect } from 'next/navigation';
-import { ForgotPasswordForm } from '../../../components/auth';
+import { PlaceholderPage } from '../../../components/layout/placeholder-page';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tForgot = await getTranslations('auth.forgotPassword');
   return {
-    title: tForgot('pageTitle'),
+    title: tForgot('comingSoonTitle'),
   };
 }
 
 /**
- * Thin route entry for /forgot-password: renders the centered Forgot Password flow inside RootLayout's Container.
+ * Temporary placeholder for /forgot-password while SMS OTP is disabled.
+ * TODO: re-enable with email-based reset.
  */
 export default async function ForgotPasswordPage() {
-  const cookieStore = await cookies();
-  const session = cookieStore.get('allmart_session');
-  if (session) {
-    redirect('/');
-  }
+  const tForgot = await getTranslations('auth.forgotPassword');
 
   return (
-    <div className="py-2 tablet:py-6">
-      <ForgotPasswordForm />
-    </div>
+    <PlaceholderPage
+      title={tForgot('comingSoonTitle')}
+      detail={tForgot('comingSoonDetail')}
+    />
   );
 }

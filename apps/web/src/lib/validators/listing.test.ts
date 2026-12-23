@@ -124,14 +124,14 @@ describe('listing validator', () => {
 });
 
 describe('requireVerifiedMobile guard & phone masking', () => {
-  it('redirects logged-out users to /login and unverified users to /complete-profile', () => {
+  it('redirects logged-out users to /login and allows logged-in users regardless of mobile verification', () => {
     expect(
       requireVerifiedMobile({ isLoggedIn: false, isMobileVerified: false, callbackUrl: '/sell' }),
     ).toEqual({ allowed: false, redirectTo: '/login?callbackUrl=%2Fsell' });
 
     expect(
       requireVerifiedMobile({ isLoggedIn: true, isMobileVerified: false, callbackUrl: '/sell' }),
-    ).toEqual({ allowed: false, redirectTo: '/complete-profile?callbackUrl=%2Fsell' });
+    ).toEqual({ allowed: true });
 
     expect(
       requireVerifiedMobile({ isLoggedIn: true, isMobileVerified: true, callbackUrl: '/sell' }),

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import argon2 from 'argon2';
 import { getRedis } from '../../../../../lib/redis';
-import { getDb, findUserByPhone } from '../../../../../lib/db';
+import { getDb, findUserByPhone, isDatabaseConnectionError } from '../../../../../lib/db';
+import { logServerError } from '../../../../../lib/logger';
 import { checkRateLimit, rateLimitKey } from '../../../../../lib/auth/rate-limit';
 import { normalizeIndianMobile } from '../../../../../lib/validators/auth';
 
@@ -149,14 +150,22 @@ export async function POST(request: Request): Promise<Response> {
         id: String(user._id),
         displayName: user.displayName,
         phone: user.phone,
-        phoneVerifiedAt: user.phoneVerifiedAt,
+        mobileVerified: user.mobileVerified ?? false,
         role: user.role,
         accountStatus: user.accountStatus,
       },
     });
     setSessionCookie(response, sessionToken);
     return response;
-  } catch {
+  } catch (error) {
+    logServerError('/api/auth/login/password', error);
+    if (isDatabaseConnectionError(error)) {
+      return errorResponse(
+        'SERVICE_UNAVAILABLE',
+        'Unable to reach the database right now. Please try again in a moment.',
+        503,
+      );
+    }
     return errorResponse('INTERNAL_ERROR', 'Something went wrong.', 500);
   }
 }
