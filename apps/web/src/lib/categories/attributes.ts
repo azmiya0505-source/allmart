@@ -17,10 +17,13 @@ export interface CategoryAttributeDefinition {
   /** Key under `listing.attributes.*` in messages. */
   readonly labelKey: string;
   readonly type: AttributeInputType;
+  readonly required?: boolean;
   readonly unit?: string;
   readonly options?: readonly string[];
   readonly formatter?: AttributeFormatter;
 }
+
+const CONDITION_OPTIONS = ['New', 'Like new', 'Good', 'Fair'] as const;
 
 const formatNumberIndian: AttributeFormatter = (value, locale) => {
   if (typeof value === 'number') {
@@ -69,76 +72,82 @@ const formatBoolean: AttributeFormatter = (value, _locale, booleanLabels) => {
 
 /**
  * Single source of truth for per-category listing attributes.
- * Drives the Listing Detail specs table and future Post an Item / Search filter forms.
+ * Drives both the Listing Detail specs table and the Post an Item form.
  */
 export const CATEGORY_ATTRIBUTES: Record<ListingCategoryId, readonly CategoryAttributeDefinition[]> = {
   mobiles: [
-    { key: 'brand', labelKey: 'brand', type: 'text' },
-    { key: 'model', labelKey: 'model', type: 'text' },
-    { key: 'storage', labelKey: 'storage', type: 'text' },
+    { key: 'brand', labelKey: 'brand', type: 'text', required: true },
+    { key: 'model', labelKey: 'model', type: 'text', required: true },
+    { key: 'storage', labelKey: 'storage', type: 'text', required: true },
     { key: 'ram', labelKey: 'ram', type: 'text' },
     { key: 'color', labelKey: 'color', type: 'text' },
-    { key: 'condition', labelKey: 'condition', type: 'enum' },
+    { key: 'condition', labelKey: 'condition', type: 'enum', options: CONDITION_OPTIONS },
     { key: 'warrantyLeft', labelKey: 'warrantyLeft', type: 'text' },
     { key: 'accessories', labelKey: 'accessories', type: 'text' },
   ],
   'electronics-appliances': [
-    { key: 'brand', labelKey: 'brand', type: 'text' },
-    { key: 'type', labelKey: 'type', type: 'text' },
+    { key: 'brand', labelKey: 'brand', type: 'text', required: true },
+    { key: 'type', labelKey: 'type', type: 'text', required: true },
     { key: 'age', labelKey: 'age', type: 'text' },
-    { key: 'condition', labelKey: 'condition', type: 'enum' },
+    { key: 'condition', labelKey: 'condition', type: 'enum', options: CONDITION_OPTIONS },
     { key: 'warrantyLeft', labelKey: 'warrantyLeft', type: 'text' },
   ],
   'computers-laptops': [
-    { key: 'brand', labelKey: 'brand', type: 'text' },
+    { key: 'brand', labelKey: 'brand', type: 'text', required: true },
     { key: 'processor', labelKey: 'processor', type: 'text' },
     { key: 'ram', labelKey: 'ram', type: 'text' },
     { key: 'storage', labelKey: 'storage', type: 'text' },
     { key: 'screenSize', labelKey: 'screenSize', type: 'text' },
-    { key: 'condition', labelKey: 'condition', type: 'enum' },
+    { key: 'condition', labelKey: 'condition', type: 'enum', options: CONDITION_OPTIONS },
   ],
   furniture: [
-    { key: 'type', labelKey: 'type', type: 'text' },
+    { key: 'type', labelKey: 'type', type: 'text', required: true },
     { key: 'material', labelKey: 'material', type: 'text' },
     { key: 'dimensions', labelKey: 'dimensions', type: 'text' },
-    { key: 'condition', labelKey: 'condition', type: 'enum' },
+    { key: 'condition', labelKey: 'condition', type: 'enum', options: CONDITION_OPTIONS },
     { key: 'age', labelKey: 'age', type: 'text' },
   ],
   fashion: [
-    { key: 'type', labelKey: 'type', type: 'text' },
+    { key: 'type', labelKey: 'type', type: 'text', required: true },
     { key: 'brand', labelKey: 'brand', type: 'text' },
-    { key: 'size', labelKey: 'size', type: 'text' },
+    { key: 'size', labelKey: 'size', type: 'text', required: true },
     { key: 'gender', labelKey: 'gender', type: 'enum', options: ['Men', 'Women', 'Unisex', 'Kids'] },
-    { key: 'condition', labelKey: 'condition', type: 'enum' },
+    { key: 'condition', labelKey: 'condition', type: 'enum', options: CONDITION_OPTIONS },
   ],
   'books-sports-hobbies': [
-    { key: 'type', labelKey: 'type', type: 'text' },
+    { key: 'type', labelKey: 'type', type: 'text', required: true },
     { key: 'authorBrand', labelKey: 'authorBrand', type: 'text' },
-    { key: 'condition', labelKey: 'condition', type: 'enum' },
+    { key: 'condition', labelKey: 'condition', type: 'enum', options: CONDITION_OPTIONS },
   ],
   'bikes-scooters': [
-    { key: 'brand', labelKey: 'brand', type: 'text' },
-    { key: 'model', labelKey: 'model', type: 'text' },
-    { key: 'year', labelKey: 'year', type: 'number' },
-    { key: 'kmDriven', labelKey: 'kmDriven', type: 'number', unit: 'km', formatter: formatKmDriven },
-    { key: 'fuel', labelKey: 'fuel', type: 'enum', options: ['Petrol', 'Electric', 'CNG'] },
+    { key: 'brand', labelKey: 'brand', type: 'text', required: true },
+    { key: 'model', labelKey: 'model', type: 'text', required: true },
+    { key: 'year', labelKey: 'year', type: 'number', required: true },
+    { key: 'kmDriven', labelKey: 'kmDriven', type: 'number', required: true, unit: 'km', formatter: formatKmDriven },
+    { key: 'fuel', labelKey: 'fuel', type: 'enum', required: true, options: ['Petrol', 'Electric', 'CNG'] },
     { key: 'owners', labelKey: 'owners', type: 'number', formatter: formatNumberIndian },
     { key: 'registrationState', labelKey: 'registrationState', type: 'text' },
   ],
   'cars-vehicles': [
-    { key: 'brand', labelKey: 'brand', type: 'text' },
-    { key: 'model', labelKey: 'model', type: 'text' },
-    { key: 'year', labelKey: 'year', type: 'number' },
-    { key: 'kmDriven', labelKey: 'kmDriven', type: 'number', unit: 'km', formatter: formatKmDriven },
-    { key: 'fuel', labelKey: 'fuel', type: 'enum', options: ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'] },
-    { key: 'transmission', labelKey: 'transmission', type: 'enum', options: ['Manual', 'Automatic'] },
+    { key: 'brand', labelKey: 'brand', type: 'text', required: true },
+    { key: 'model', labelKey: 'model', type: 'text', required: true },
+    { key: 'year', labelKey: 'year', type: 'number', required: true },
+    { key: 'kmDriven', labelKey: 'kmDriven', type: 'number', required: true, unit: 'km', formatter: formatKmDriven },
+    {
+      key: 'fuel',
+      labelKey: 'fuel',
+      type: 'enum',
+      required: true,
+      options: ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'],
+    },
+    { key: 'transmission', labelKey: 'transmission', type: 'enum', required: true, options: ['Manual', 'Automatic'] },
     { key: 'owners', labelKey: 'owners', type: 'number', formatter: formatNumberIndian },
     { key: 'registrationState', labelKey: 'registrationState', type: 'text' },
     { key: 'insuranceValidTill', labelKey: 'insuranceValidTill', type: 'text' },
   ],
   properties: [
-    { key: 'propertyType', labelKey: 'propertyType', type: 'enum', options: ['For Rent', 'For Sale'] },
-    { key: 'bhk', labelKey: 'bhk', type: 'text' },
+    { key: 'propertyType', labelKey: 'propertyType', type: 'enum', required: true, options: ['For Rent', 'For Sale'] },
+    { key: 'bhk', labelKey: 'bhk', type: 'text', required: true },
     { key: 'areaSqFt', labelKey: 'areaSqFt', type: 'number', unit: 'sq ft', formatter: formatSqFt },
     {
       key: 'furnishing',
@@ -151,25 +160,63 @@ export const CATEGORY_ATTRIBUTES: Record<ListingCategoryId, readonly CategoryAtt
     { key: 'deposit', labelKey: 'deposit', type: 'number', unit: 'INR', formatter: formatInrRupees },
   ],
   jobs: [
-    { key: 'jobType', labelKey: 'jobType', type: 'enum', options: ['Full-time', 'Part-time', 'Contract', 'Internship'] },
+    {
+      key: 'jobType',
+      labelKey: 'jobType',
+      type: 'enum',
+      required: true,
+      options: ['Full-time', 'Part-time', 'Contract', 'Internship'],
+    },
     { key: 'salaryRange', labelKey: 'salaryRange', type: 'text' },
     { key: 'experience', labelKey: 'experience', type: 'text' },
-    { key: 'company', labelKey: 'company', type: 'text' },
-    { key: 'locationType', labelKey: 'locationType', type: 'enum', options: ['On-site', 'Hybrid', 'Remote'] },
+    { key: 'company', labelKey: 'company', type: 'text', required: true },
+    { key: 'locationType', labelKey: 'locationType', type: 'enum', required: true, options: ['On-site', 'Hybrid', 'Remote'] },
   ],
   services: [
-    { key: 'serviceType', labelKey: 'serviceType', type: 'text' },
-    { key: 'pricingUnit', labelKey: 'pricingUnit', type: 'enum', options: ['Per hour', 'Per day', 'Per visit', 'Fixed'] },
+    { key: 'serviceType', labelKey: 'serviceType', type: 'text', required: true },
+    {
+      key: 'pricingUnit',
+      labelKey: 'pricingUnit',
+      type: 'enum',
+      required: true,
+      options: ['Per hour', 'Per day', 'Per visit', 'Fixed'],
+    },
     { key: 'experience', labelKey: 'experience', type: 'text' },
     { key: 'serviceArea', labelKey: 'serviceArea', type: 'text' },
   ],
   'pets-supplies': [
-    { key: 'type', labelKey: 'type', type: 'text' },
+    { key: 'type', labelKey: 'type', type: 'text', required: true },
     { key: 'breed', labelKey: 'breed', type: 'text' },
     { key: 'age', labelKey: 'age', type: 'text' },
     { key: 'vaccinated', labelKey: 'vaccinated', type: 'boolean', formatter: formatBoolean },
   ],
 };
+
+export const LISTING_CATEGORY_IDS = Object.keys(CATEGORY_ATTRIBUTES) as readonly ListingCategoryId[];
+
+export function isValidListingCategory(value: string): value is ListingCategoryId {
+  return Object.hasOwn(CATEGORY_ATTRIBUTES, value);
+}
+
+export function isCategoryPhotosOptional(category: ListingCategoryId): boolean {
+  return category === 'jobs' || category === 'services';
+}
+
+export function hasConditionField(category: ListingCategoryId): boolean {
+  return category !== 'jobs' && category !== 'services';
+}
+
+/**
+ * Returns a primary sub-type enum attribute (e.g. `propertyType` for Properties,
+ * `jobType` for Jobs, `pricingUnit` for Services) if the category defines one.
+ */
+export function getCategorySubTypeDefinition(
+  category: ListingCategoryId,
+): CategoryAttributeDefinition | null {
+  const subTypeKeys = new Set(['propertyType', 'jobType', 'pricingUnit']);
+  const defs = CATEGORY_ATTRIBUTES[category] ?? [];
+  return defs.find((def) => subTypeKeys.has(def.key) && def.type === 'enum') ?? null;
+}
 
 export function getCategoryAttributes(
   category: ListingCategoryId,

@@ -14,7 +14,21 @@ export type {
   SellerSummary,
 } from './types';
 export { MOCK_FEATURED_LISTINGS, MOCK_LISTINGS } from './mock-listings';
-export { getListingById, getSimilarListings, isValidListingId } from './listing-store';
+export {
+  checkDailyPostLimit,
+  clearDraft,
+  createListing,
+  DAILY_POST_LIMIT,
+  getListingById,
+  getSimilarListings,
+  isDuplicateRecentListing,
+  isValidListingId,
+  loadDraft,
+  saveDraft,
+  type CreateListingPayload,
+  type CreateListingResult,
+  type SellDraftPayload,
+} from './listing-store';
 
 export interface GetFeaturedListingsOptions {
   readonly limit?: number;
