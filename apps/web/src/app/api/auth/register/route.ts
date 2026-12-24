@@ -13,6 +13,7 @@ import {
 } from '../../../../lib/db';
 import { logServerError } from '../../../../lib/logger';
 import { checkRateLimit, rateLimitKey } from '../../../../lib/auth/rate-limit';
+import { createSession, setSessionCookie } from '../../../../lib/auth/session';
 import {
   normalizeIndianMobile,
   validateRegisterForm,
@@ -22,8 +23,6 @@ import {
 const REGISTER_IP_LIMIT = 10;
 const REGISTER_MOBILE_LIMIT = 5;
 const REGISTER_WINDOW_SECONDS = 15 * 60;
-const SESSION_COOKIE_NAME = 'allmart_session';
-const SESSION_TTL_SECONDS = 15 * 60;
 
 function getClientIp(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
@@ -54,16 +53,6 @@ function rateLimitResponse(retryAfter?: number) {
     { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again later.' } },
     { status: 429, headers },
   );
-}
-
-function setSessionCookie(response: NextResponse, token: string): void {
-  response.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SESSION_TTL_SECONDS,
-  });
 }
 
 /**
@@ -163,7 +152,14 @@ export async function POST(request: Request): Promise<Response> {
       throw error;
     }
 
-    const sessionToken = crypto.randomUUID();
+    const sessionToken = await createSession({
+      id: String(user._id),
+      displayName: user.displayName,
+      ...(user.phone ? { phone: user.phone } : {}),
+      ...(user.email ? { email: user.email } : {}),
+      role: user.role,
+      accountStatus: user.accountStatus,
+    });
     const response = NextResponse.json(
       {
         ok: true,

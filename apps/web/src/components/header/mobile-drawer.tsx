@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
+  AlertCircle,
   Bell,
   Heart,
   LayoutList,
@@ -14,15 +15,14 @@ import {
   MessageSquare,
   Package,
   Plus,
-  ShieldCheck,
   User,
   X,
 } from 'lucide-react';
+import type { HeaderUser } from '../../lib/auth/session';
 import { cn } from '../../lib/cn';
 import {
   HEADER_CATEGORIES,
   type IndiaLocationOption,
-  type MockUser,
 } from '../../lib/mock-header-data';
 import { LanguageSwitcher } from '../layout/language-switcher';
 import { BrandLogo } from './brand-logo';
@@ -30,13 +30,13 @@ import { LocationSelector } from './location-selector';
 
 export interface MobileDrawerProps {
   isLoggedIn: boolean;
-  user: MockUser | null;
+  user: HeaderUser | null;
   location: IndiaLocationOption;
   unreadNotificationsCount: number;
   unreadMessagesCount: number;
   favouritesCount: number;
   onSelectLocation: (next: IndiaLocationOption) => void;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 /**
@@ -56,9 +56,32 @@ export function MobileDrawer({
   const tHeader = useTranslations('header');
   const tCategories = useTranslations('categories');
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setIsOpen(false);
+    setLogoutError(null);
+  }, [pathname]);
 
   const closeDrawer = () => setIsOpen(false);
   const badgeCap = tHeader('unreadBadgeCap');
+  const showAvatarImage = Boolean(user?.avatarUrl) && !avatarFailed;
+
+  const handleLogoutClick = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await onLogout();
+      closeDrawer();
+    } catch {
+      setLogoutError(tHeader('logoutError'));
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
@@ -129,23 +152,30 @@ export function MobileDrawer({
               {isLoggedIn && user !== null ? (
                 <>
                   <div className="mb-2 flex items-center gap-2.5 rounded-md bg-subtle px-3 py-2.5">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-body-sm font-bold text-primary"
-                    >
-                      {user.initials}
-                    </span>
+                    {showAvatarImage ? (
+                      /* eslint-disable-next-line @next/next/no-img-element -- external OAuth avatar */
+                      <img
+                        src={user.avatarUrl ?? ''}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        onError={() => setAvatarFailed(true)}
+                        className="size-9 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-body-sm font-bold text-primary"
+                      >
+                        {user.initials}
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-body-sm font-bold text-ink">{user.name}</p>
-                      <p className="flex items-center gap-1 text-caption text-muted tabular">
-                        <span className="truncate">{user.phoneDisplay}</span>
-                        {user.isVerified && (
-                          <ShieldCheck
-                            className="size-3.5 shrink-0 text-success"
-                            aria-label={tHeader('verifiedAccountLabel')}
-                          />
-                        )}
-                      </p>
+                      {user.contactDisplay && (
+                        <p className="truncate text-caption text-muted tabular">
+                          {user.contactDisplay}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -203,15 +233,22 @@ export function MobileDrawer({
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        onLogout();
-                        closeDrawer();
-                      }}
-                      className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-body-sm font-medium text-error transition-colors duration-150 hover:bg-error-subtle"
+                      disabled={isLoggingOut}
+                      onClick={() => void handleLogoutClick()}
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-body-sm font-medium text-error transition-colors duration-150 hover:bg-error-subtle disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <LogOut className="size-4" aria-hidden="true" />
-                      <span>{tHeader('logout')}</span>
+                      <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{isLoggingOut ? tHeader('loggingOut') : tHeader('logout')}</span>
                     </button>
+                    {logoutError && (
+                      <p
+                        role="alert"
+                        className="mt-1 flex items-start gap-1.5 rounded-md bg-error-subtle px-2.5 py-2 text-caption text-error"
+                      >
+                        <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                        <span>{logoutError}</span>
+                      </p>
+                    )}
                   </nav>
                 </>
               ) : (

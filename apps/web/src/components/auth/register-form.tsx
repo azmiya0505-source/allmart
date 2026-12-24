@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertCircle, Check } from 'lucide-react';
 import { cn } from '../../lib/cn';
@@ -22,7 +22,6 @@ import {
   type RegisterFieldName,
   type RegisterFormValues,
 } from '../../lib/validators/auth';
-import { useOptionalAuthPreview } from '../header/auth-preview-context';
 import { Button } from '../ui/button';
 import { AuthCard } from './auth-card';
 import { PasswordField } from './password-field';
@@ -52,10 +51,10 @@ function setFieldError(
  * creates the session, and redirects to `callbackUrl` (same-site relative path) or `/`.
  */
 export function RegisterForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tRegister = useTranslations('auth.register');
   const tCommon = useTranslations('auth.common');
-  const authPreview = useOptionalAuthPreview();
 
   const baseId = useId();
   const fullNameId = `${baseId}-full-name`;
@@ -223,12 +222,12 @@ export function RegisterForm() {
         return;
       }
 
-      authPreview?.loginMock();
       const target = getSafeRelativePath(
         searchParams.get('callbackUrl') ?? searchParams.get('next'),
         '/',
       );
-      window.location.assign(target);
+      router.push(target);
+      router.refresh();
     } catch {
       setServerError(tRegister('serverError'));
     } finally {

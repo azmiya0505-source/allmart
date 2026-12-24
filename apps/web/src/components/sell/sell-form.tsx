@@ -84,12 +84,9 @@ export function SellForm() {
 
   const isLoggedIn = authPreview?.isLoggedIn ?? false;
   const user = authPreview?.user ?? null;
-  const isMobileVerified = user?.isVerified ?? false;
 
-  // TODO: Replace preview context check with real server session & phoneVerifiedAt check.
   const accessGuard = requireVerifiedMobile({
     isLoggedIn,
-    isMobileVerified,
     callbackUrl: '/sell',
   });
 
@@ -595,7 +592,7 @@ export function SellForm() {
               pinCode={pinCode}
               locality={locality}
               contactPreference={contactPreference}
-              maskedPhone={maskIndianPhone(user?.phoneDisplay ?? '')}
+              maskedPhone={user?.contactDisplay ?? maskIndianPhone('')}
               policyAccepted={policyAccepted}
               fieldErrors={visibleFieldErrors}
               onChangeCity={setCity}

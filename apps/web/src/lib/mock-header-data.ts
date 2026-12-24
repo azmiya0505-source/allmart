@@ -1,8 +1,9 @@
+import type { HeaderUser } from './auth/session';
 import type { AppMessages } from '../messages/en';
 
 /**
- * Mock data for Header UI preview (categories from PRD FR-030, Indian cities, mock user, and notifications).
- * Display labels are resolved through message keys so categories and preset cities stay stable across locales.
+ * Header categories, preset Indian cities, and dev-only preview fixtures.
+ * Real sessions use `HeaderUser` from `lib/auth/session.ts`, never mock data.
  */
 
 export type CategoryMessageKey = keyof AppMessages['categories'];
@@ -28,14 +29,6 @@ export interface MockNotification {
   readonly timeAgo: string;
   readonly href: string;
   readonly isRead: boolean;
-}
-
-export interface MockUser {
-  readonly id: string;
-  readonly name: string;
-  readonly initials: string;
-  readonly phoneDisplay: string;
-  readonly isVerified: boolean;
 }
 
 export const HEADER_CATEGORIES: readonly HeaderCategory[] = [
@@ -91,15 +84,18 @@ export const DEFAULT_LOCATION: IndiaLocationOption = {
   pinCode: '560001',
 };
 
-export const MOCK_USER: MockUser = {
+/**
+ * Dev-only preview user (only used when NODE_ENV !== 'production' and preview mode is explicitly enabled).
+ */
+export const DEV_PREVIEW_USER: HeaderUser = {
   id: 'usr_demo_01',
-  name: 'Aarav Sharma',
-  initials: 'AS',
-  phoneDisplay: '+91 98765 43210',
-  isVerified: false,
+  name: 'Preview User',
+  initials: 'PU',
+  avatarUrl: null,
+  contactDisplay: '+91 98•••••210',
 };
 
-export const INITIAL_MOCK_NOTIFICATIONS: readonly MockNotification[] = [
+export const DEV_PREVIEW_NOTIFICATIONS: readonly MockNotification[] = [
   {
     id: 'notif-1',
     title: 'New offer on iPhone 14 (128 GB)',
@@ -116,15 +112,7 @@ export const INITIAL_MOCK_NOTIFICATIONS: readonly MockNotification[] = [
     href: '/account/listings',
     isRead: false,
   },
-  {
-    id: 'notif-3',
-    title: 'Price alert in Bengaluru',
-    detail: '3 new listings match your saved search.',
-    timeAgo: '1d ago',
-    href: '/search',
-    isRead: false,
-  },
 ];
 
-export const INITIAL_UNREAD_MESSAGES_COUNT = 2;
-export const INITIAL_FAVOURITES_COUNT = 4;
+export const DEV_PREVIEW_UNREAD_MESSAGES_COUNT = 2;
+export const DEV_PREVIEW_FAVOURITES_COUNT = 4;

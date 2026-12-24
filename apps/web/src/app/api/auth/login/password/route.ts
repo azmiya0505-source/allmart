@@ -4,6 +4,7 @@ import { getRedis } from '../../../../../lib/redis';
 import { getDb, findUserByPhone, isDatabaseConnectionError } from '../../../../../lib/db';
 import { logServerError } from '../../../../../lib/logger';
 import { checkRateLimit, rateLimitKey } from '../../../../../lib/auth/rate-limit';
+import { createSession, setSessionCookie } from '../../../../../lib/auth/session';
 import { normalizeIndianMobile } from '../../../../../lib/validators/auth';
 
 const LOCKOUT_TTL_SECONDS = 15 * 60;
@@ -37,16 +38,6 @@ function rateLimitResponse(retryAfter?: number) {
     { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again later.' } },
     { status: 429, headers },
   );
-}
-
-function setSessionCookie(response: NextResponse, token: string): void {
-  response.cookies.set('allmart_session', token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 15 * 60,
-  });
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -142,7 +133,14 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const sessionToken = crypto.randomUUID();
+    const sessionToken = await createSession({
+      id: String(user._id),
+      displayName: user.displayName,
+      ...(user.phone ? { phone: user.phone } : {}),
+      ...(user.email ? { email: user.email } : {}),
+      role: user.role,
+      accountStatus: user.accountStatus,
+    });
     const response = NextResponse.json({
       ok: true,
       redirectUrl: '/',

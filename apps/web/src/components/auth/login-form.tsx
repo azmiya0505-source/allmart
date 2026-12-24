@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertCircle } from 'lucide-react';
 import { cn } from '../../lib/cn';
@@ -12,7 +12,6 @@ import {
   normalizeIndianMobile,
   validateMobile,
 } from '../../lib/validators/auth';
-import { useOptionalAuthPreview } from '../header/auth-preview-context';
 import { Button } from '../ui/button';
 import { AuthCard } from './auth-card';
 import { GoogleAuthButton } from './google-auth-button';
@@ -38,10 +37,10 @@ function setFieldError(
  * Login screen with Google sign-in and Mobile number + Password form (no OTP tab).
  */
 export function LoginForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tLogin = useTranslations('auth.login');
   const tCommon = useTranslations('auth.common');
-  const authPreview = useOptionalAuthPreview();
 
   const baseId = useId();
   const mobileId = `${baseId}-mobile`;
@@ -138,12 +137,12 @@ export function LoginForm() {
 
       setValues(INITIAL_VALUES);
       setServerError(null);
-      authPreview?.loginMock();
       const target = getSafeRelativePath(
         searchParams.get('callbackUrl') ?? searchParams.get('next') ?? data.redirectUrl,
         '/',
       );
-      window.location.assign(target);
+      router.push(target);
+      router.refresh();
     } catch {
       showServerError(tLogin('errors.serverError'));
     } finally {

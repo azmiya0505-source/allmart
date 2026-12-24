@@ -2,17 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Heart, MessageSquare, Plus, Search, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import {
   DEFAULT_LOCATION,
   HEADER_CATEGORIES,
-  INITIAL_FAVOURITES_COUNT,
-  INITIAL_MOCK_NOTIFICATIONS,
-  INITIAL_UNREAD_MESSAGES_COUNT,
-  MOCK_USER,
   type IndiaLocationOption,
   type MockNotification,
 } from '../../lib/mock-header-data';
@@ -39,16 +35,14 @@ export interface HeaderProps {
  */
 export function Header({ initialLoggedIn = false }: HeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const tHeader = useTranslations('header');
   const tCategories = useTranslations('categories');
   const sharedAuth = useOptionalAuthPreview();
 
-  // Local fallback state allows Header to work cleanly both standalone and inside AuthPreviewProvider.
   const [localLoggedIn, setLocalLoggedIn] = useState(initialLoggedIn);
   const [localLocation, setLocalLocation] = useState<IndiaLocationOption>(DEFAULT_LOCATION);
-  const [localNotifications, setLocalNotifications] = useState<readonly MockNotification[]>(
-    INITIAL_MOCK_NOTIFICATIONS,
-  );
+  const [localNotifications, setLocalNotifications] = useState<readonly MockNotification[]>([]);
 
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -56,24 +50,12 @@ export function Header({ initialLoggedIn = false }: HeaderProps) {
   const categoryScrollerRef = useRef<HTMLDivElement>(null);
 
   const isLoggedIn = sharedAuth ? sharedAuth.isLoggedIn : localLoggedIn;
-  const user = sharedAuth ? sharedAuth.user : localLoggedIn ? MOCK_USER : null;
+  const user = sharedAuth ? sharedAuth.user : null;
   const location = sharedAuth ? sharedAuth.location : localLocation;
   const notifications = sharedAuth ? sharedAuth.notifications : localNotifications;
-  const unreadNotificationsCount = sharedAuth
-    ? sharedAuth.unreadNotificationsCount
-    : localLoggedIn
-      ? localNotifications.filter((item) => !item.isRead).length
-      : 0;
-  const unreadMessagesCount = sharedAuth
-    ? sharedAuth.unreadMessagesCount
-    : localLoggedIn
-      ? INITIAL_UNREAD_MESSAGES_COUNT
-      : 0;
-  const favouritesCount = sharedAuth
-    ? sharedAuth.favouritesCount
-    : localLoggedIn
-      ? INITIAL_FAVOURITES_COUNT
-      : 0;
+  const unreadNotificationsCount = sharedAuth ? sharedAuth.unreadNotificationsCount : 0;
+  const unreadMessagesCount = sharedAuth ? sharedAuth.unreadMessagesCount : 0;
+  const favouritesCount = sharedAuth ? sharedAuth.favouritesCount : 0;
 
   const handleSelectLocation = (next: IndiaLocationOption) => {
     if (sharedAuth) {
@@ -83,12 +65,22 @@ export function Header({ initialLoggedIn = false }: HeaderProps) {
     setLocalLocation(next);
   };
 
-  const handleLogout = () => {
-    if (sharedAuth) {
+  const handleLogout = async (): Promise<void> => {
+    if (sharedAuth?.isPreviewMode) {
       sharedAuth.logoutMock();
+      router.push('/');
+      router.refresh();
       return;
     }
+
+    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    if (!response.ok) {
+      throw new Error('LOGOUT_FAILED');
+    }
+
     setLocalLoggedIn(false);
+    router.push('/');
+    router.refresh();
   };
 
   const handleMarkRead = (id: string) => {

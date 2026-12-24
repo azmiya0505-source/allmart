@@ -6,6 +6,7 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Footer } from '../components/footer';
 import { AuthPreviewProvider, Header } from '../components/header';
 import { Container } from '../components/layout/container';
+import { getCurrentUser } from '../lib/auth/session';
 import { cn } from '../lib/cn';
 import { en } from '../messages/en';
 import '../styles/globals.css';
@@ -41,9 +42,12 @@ export const metadata: Metadata = {
  * and rendering the sticky Header, page content container, and Footer.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await getLocale();
-  const messages = await getMessages();
-  const tCommon = await getTranslations('common');
+  const [locale, messages, tCommon, currentUser] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getTranslations('common'),
+    getCurrentUser(),
+  ]);
 
   return (
     <html
@@ -58,7 +62,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           >
             {tCommon('skipToContent')}
           </a>
-          <AuthPreviewProvider>
+          <AuthPreviewProvider initialUser={currentUser}>
             <Header />
             <main id="main-content" tabIndex={-1} className="flex-1 py-6">
               <Container>{children}</Container>

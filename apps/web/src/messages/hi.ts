@@ -84,6 +84,8 @@ export const hi: AppMessages = {
     myOrders: 'मेरे ऑर्डर',
     profile: 'प्रोफ़ाइल',
     logout: 'लॉगआउट',
+    loggingOut: 'लॉगआउट हो रहा है…',
+    logoutError: 'लॉगआउट नहीं हो सका। कृपया पुनः प्रयास करें।',
     locationButtonLabel: 'स्थान चुनें',
     locationTriggerAria: 'स्थान चुनें: {location}',
     locationDialogTitle: 'अपना स्थान चुनें',

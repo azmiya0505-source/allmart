@@ -9,42 +9,48 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import type { HeaderUser } from '../../lib/auth/session';
 import {
   DEFAULT_LOCATION,
-  INITIAL_FAVOURITES_COUNT,
-  INITIAL_MOCK_NOTIFICATIONS,
-  INITIAL_UNREAD_MESSAGES_COUNT,
-  MOCK_USER,
+  DEV_PREVIEW_FAVOURITES_COUNT,
+  DEV_PREVIEW_NOTIFICATIONS,
+  DEV_PREVIEW_UNREAD_MESSAGES_COUNT,
+  DEV_PREVIEW_USER,
   type IndiaLocationOption,
   type MockNotification,
-  type MockUser,
 } from '../../lib/mock-header-data';
 
-// TODO: remove when real auth session is wired
-const AUTH_PREVIEW_STORAGE_KEY = 'allmart_preview_logged_in';
+// TODO: remove the preview context when the app is fully wired
+const AUTH_PREVIEW_MODE_KEY = 'allmart_preview_mode';
+const AUTH_PREVIEW_LOGGED_IN_KEY = 'allmart_preview_logged_in';
 const AUTH_PREVIEW_CHANGE_EVENT = 'allmart-auth-preview-change';
 
-function readStoredLoggedIn(fallback: boolean): boolean {
+const IS_DEV_ENV = process.env.NODE_ENV !== 'production';
+
+function readStoredFlag(key: string, fallback: boolean): boolean {
+  if (!IS_DEV_ENV) {
+    return false;
+  }
   try {
-    const stored = window.sessionStorage.getItem(AUTH_PREVIEW_STORAGE_KEY);
-    if (stored === 'true') {
-      return true;
-    }
-    if (stored === 'false') {
-      return false;
-    }
+    const stored = window.sessionStorage.getItem(key);
+    if (stored === 'true') return true;
+    if (stored === 'false') return false;
   } catch {
     // Ignore storage failures (e.g. private browsing / restricted storage).
   }
   return fallback;
 }
 
-function writeStoredLoggedIn(next: boolean): void {
+function writeStoredPreviewState(mode: boolean, loggedIn?: boolean): void {
+  if (!IS_DEV_ENV) return;
   try {
-    window.sessionStorage.setItem(AUTH_PREVIEW_STORAGE_KEY, String(next));
+    window.sessionStorage.setItem(AUTH_PREVIEW_MODE_KEY, String(mode));
+    if (loggedIn !== undefined) {
+      window.sessionStorage.setItem(AUTH_PREVIEW_LOGGED_IN_KEY, String(loggedIn));
+    }
     window.dispatchEvent(new Event(AUTH_PREVIEW_CHANGE_EVENT));
   } catch {
-    // Ignore storage failures (e.g. private browsing / restricted storage).
+    // Ignore storage failures.
   }
 }
 
@@ -58,14 +64,16 @@ function subscribeAuthPreview(onStoreChange: () => void): () => void {
 }
 
 export interface AuthPreviewState {
+  isPreviewMode: boolean;
   isLoggedIn: boolean;
-  user: MockUser | null;
+  user: HeaderUser | null;
   location: IndiaLocationOption;
   notifications: readonly MockNotification[];
   unreadNotificationsCount: number;
   unreadMessagesCount: number;
   favouritesCount: number;
   setLoggedIn: (next: boolean) => void;
+  disablePreviewMode: () => void;
   loginMock: () => void;
   logoutMock: () => void;
   setLocation: (next: IndiaLocationOption) => void;
@@ -78,77 +86,107 @@ const AuthPreviewContext = createContext<AuthPreviewState | null>(null);
 
 export interface AuthPreviewProviderProps {
   children: ReactNode;
-  /** Optional initial auth state so callers or tests can start logged out (default) or logged in. */
-  initialLoggedIn?: boolean;
+  /** Safe user summary from the real server-side session (`getCurrentUser()`). */
+  initialUser?: HeaderUser | null;
 }
 
 /**
- * Lightweight client state provider for Header auth, India location, and unread badge previews.
- * TODO: remove when real auth session is wired.
+ * Provides the real server-resolved user to Header/page components by default,
+ * with a dev-only preview override when explicitly enabled at `/dev/header-preview`.
+ * TODO: remove the preview context when the app is fully wired.
  */
 export function AuthPreviewProvider({
   children,
-  initialLoggedIn = false,
+  initialUser = null,
 }: AuthPreviewProviderProps) {
-  // Read sessionStorage only after hydration via useSyncExternalStore to prevent SSR mismatch.
-  const isLoggedIn = useSyncExternalStore(
+  const isPreviewMode = useSyncExternalStore(
     subscribeAuthPreview,
-    () => readStoredLoggedIn(initialLoggedIn),
-    () => initialLoggedIn,
+    () => readStoredFlag(AUTH_PREVIEW_MODE_KEY, false),
+    () => false,
+  );
+
+  const previewLoggedIn = useSyncExternalStore(
+    subscribeAuthPreview,
+    () => readStoredFlag(AUTH_PREVIEW_LOGGED_IN_KEY, false),
+    () => false,
   );
 
   const [location, setLocation] = useState<IndiaLocationOption>(DEFAULT_LOCATION);
-  const [notifications, setNotifications] = useState<readonly MockNotification[]>(
-    INITIAL_MOCK_NOTIFICATIONS,
+  const [previewNotifications, setPreviewNotifications] = useState<readonly MockNotification[]>(
+    DEV_PREVIEW_NOTIFICATIONS,
   );
-  const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(
-    INITIAL_UNREAD_MESSAGES_COUNT,
+  const [previewMessagesCount, setPreviewMessagesCount] = useState<number>(
+    DEV_PREVIEW_UNREAD_MESSAGES_COUNT,
   );
-  const [favouritesCount, setFavouritesCount] = useState<number>(INITIAL_FAVOURITES_COUNT);
+  const [previewFavouritesCount, setPreviewFavouritesCount] = useState<number>(
+    DEV_PREVIEW_FAVOURITES_COUNT,
+  );
+
+  const isPreviewActive = IS_DEV_ENV && isPreviewMode;
 
   const setLoggedIn = useCallback((next: boolean) => {
-    writeStoredLoggedIn(next);
+    writeStoredPreviewState(true, next);
+  }, []);
+
+  const disablePreviewMode = useCallback(() => {
+    writeStoredPreviewState(false, false);
   }, []);
 
   const loginMock = useCallback(() => {
-    writeStoredLoggedIn(true);
+    writeStoredPreviewState(true, true);
   }, []);
 
   const logoutMock = useCallback(() => {
-    writeStoredLoggedIn(false);
-  }, []);
+    writeStoredPreviewState(isPreviewActive, false);
+  }, [isPreviewActive]);
 
   const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) =>
+    if (!isPreviewActive) return;
+    setPreviewNotifications((prev) =>
       prev.map((item) => (item.id === id ? { ...item, isRead: true } : item)),
     );
-  }, []);
+  }, [isPreviewActive]);
 
   const markAllNotificationsRead = useCallback(() => {
-    setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
-  }, []);
+    if (!isPreviewActive) return;
+    setPreviewNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
+  }, [isPreviewActive]);
 
   const resetMockCounters = useCallback(() => {
-    setNotifications(INITIAL_MOCK_NOTIFICATIONS);
-    setUnreadMessagesCount(INITIAL_UNREAD_MESSAGES_COUNT);
-    setFavouritesCount(INITIAL_FAVOURITES_COUNT);
+    setPreviewNotifications(DEV_PREVIEW_NOTIFICATIONS);
+    setPreviewMessagesCount(DEV_PREVIEW_UNREAD_MESSAGES_COUNT);
+    setPreviewFavouritesCount(DEV_PREVIEW_FAVOURITES_COUNT);
   }, []);
 
+  const isLoggedIn = isPreviewActive ? previewLoggedIn : initialUser !== null;
+  const user: HeaderUser | null = isPreviewActive
+    ? previewLoggedIn
+      ? DEV_PREVIEW_USER
+      : null
+    : initialUser;
+
+  const notifications: readonly MockNotification[] = useMemo(
+    () => (isPreviewActive && isLoggedIn ? previewNotifications : []),
+    [isPreviewActive, isLoggedIn, previewNotifications],
+  );
+
   const unreadNotificationsCount = useMemo(
-    () => (isLoggedIn ? notifications.filter((item) => !item.isRead).length : 0),
-    [isLoggedIn, notifications],
+    () => (isPreviewActive && isLoggedIn ? notifications.filter((item) => !item.isRead).length : 0),
+    [isPreviewActive, isLoggedIn, notifications],
   );
 
   const value = useMemo<AuthPreviewState>(
     () => ({
+      isPreviewMode: isPreviewActive,
       isLoggedIn,
-      user: isLoggedIn ? MOCK_USER : null,
+      user,
       location,
       notifications,
       unreadNotificationsCount,
-      unreadMessagesCount: isLoggedIn ? unreadMessagesCount : 0,
-      favouritesCount: isLoggedIn ? favouritesCount : 0,
+      unreadMessagesCount: isPreviewActive && isLoggedIn ? previewMessagesCount : 0,
+      favouritesCount: isPreviewActive && isLoggedIn ? previewFavouritesCount : 0,
       setLoggedIn,
+      disablePreviewMode,
       loginMock,
       logoutMock,
       setLocation,
@@ -157,13 +195,16 @@ export function AuthPreviewProvider({
       resetMockCounters,
     }),
     [
+      isPreviewActive,
       isLoggedIn,
+      user,
       location,
       notifications,
       unreadNotificationsCount,
-      unreadMessagesCount,
-      favouritesCount,
+      previewMessagesCount,
+      previewFavouritesCount,
       setLoggedIn,
+      disablePreviewMode,
       loginMock,
       logoutMock,
       markNotificationRead,

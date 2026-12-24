@@ -85,6 +85,8 @@ export const en = {
     myOrders: 'My Orders',
     profile: 'Profile',
     logout: 'Logout',
+    loggingOut: 'Logging out…',
+    logoutError: 'Could not log out. Please try again.',
     locationButtonLabel: 'Select location',
     locationTriggerAria: 'Select location: {location}',
     locationDialogTitle: 'Choose your location',

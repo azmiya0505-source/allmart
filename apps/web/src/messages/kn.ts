@@ -84,6 +84,8 @@ export const kn: AppMessages = {
     myOrders: 'ನನ್ನ ಆರ್ಡರ್‌ಗಳು',
     profile: 'ಪ್ರೊಫೈಲ್',
     logout: 'ಲಾಗ್‌ಔಟ್',
+    loggingOut: 'ಲಾಗ್‌ಔಟ್ ಆಗುತ್ತಿದೆ…',
+    logoutError: 'ಲಾಗ್‌ಔಟ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     locationButtonLabel: 'ಸ್ಥಳ ಆಯ್ಕೆಮಾಡಿ',
     locationTriggerAria: 'ಸ್ಥಳ ಆಯ್ಕೆಮಾಡಿ: {location}',
     locationDialogTitle: 'ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ',

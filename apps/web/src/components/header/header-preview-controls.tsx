@@ -9,7 +9,14 @@ import { Button } from '../ui/button';
  * and test sticky scroll elevation without building a full home page.
  */
 export function HeaderPreviewControls() {
-  const { isLoggedIn, setLoggedIn, location, resetMockCounters } = useAuthPreview();
+  const {
+    isPreviewMode,
+    isLoggedIn,
+    setLoggedIn,
+    disablePreviewMode,
+    location,
+    resetMockCounters,
+  } = useAuthPreview();
 
   return (
     <section
@@ -22,20 +29,28 @@ export function HeaderPreviewControls() {
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <span className="text-body-sm font-medium text-ink">{en.preview.authLabel}:</span>
         <Button
-          variant={isLoggedIn ? 'primary' : 'secondary'}
+          variant={isPreviewMode && isLoggedIn ? 'primary' : 'secondary'}
           size="md"
           onClick={() => setLoggedIn(true)}
-          aria-pressed={isLoggedIn}
+          aria-pressed={isPreviewMode && isLoggedIn}
         >
           {en.preview.loggedInButton}
         </Button>
         <Button
-          variant={!isLoggedIn ? 'primary' : 'secondary'}
+          variant={isPreviewMode && !isLoggedIn ? 'primary' : 'secondary'}
           size="md"
           onClick={() => setLoggedIn(false)}
-          aria-pressed={!isLoggedIn}
+          aria-pressed={isPreviewMode && !isLoggedIn}
         >
           {en.preview.loggedOutButton}
+        </Button>
+        <Button
+          variant={!isPreviewMode ? 'primary' : 'secondary'}
+          size="md"
+          onClick={disablePreviewMode}
+          aria-pressed={!isPreviewMode}
+        >
+          Use real session
         </Button>
         <Button variant="tertiary" size="md" onClick={resetMockCounters}>
           {en.preview.resetUnreadButton}
