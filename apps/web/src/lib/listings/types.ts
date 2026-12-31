@@ -4,7 +4,14 @@ import type { AttributeValue, ListingCategoryId } from '../categories/attributes
  * Classifieds listing data types aligned with docs/API-classifieds.md and docs/DATABASE-classifieds.md.
  * Money is always integer paise; timestamps are ISO 8601 UTC strings.
  */
-export type ListingStatus = 'active' | 'sold' | 'expired' | 'paused';
+export type ListingStatus =
+  | 'draft'
+  | 'pending_review'
+  | 'active'
+  | 'sold'
+  | 'expired'
+  | 'paused'
+  | 'archived';
 export type ListingCondition = 'new' | 'like_new' | 'good' | 'fair';
 export type ListingPriceType = 'fixed' | 'negotiable' | 'free' | 'on_request';
 export type ListingPriceUnit = 'total' | 'month' | 'hour' | 'day';
@@ -25,6 +32,8 @@ export interface ListingSummary {
   readonly createdAt: string;
   readonly isFeatured: boolean;
   readonly isFavourited: boolean;
+  readonly viewCount?: number;
+  readonly favouriteCount?: number;
 }
 
 export interface ListingImage {

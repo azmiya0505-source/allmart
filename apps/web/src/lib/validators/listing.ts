@@ -302,3 +302,61 @@ export function validateListingInput(input: ListingSubmissionInput): ListingVali
     sanitizedAttributes,
   };
 }
+
+export type MyListingsTab = 'all' | 'active' | 'pending' | 'sold' | 'expired' | 'draft';
+export type MyListingsSort = 'newest' | 'oldest' | 'price_asc' | 'price_desc';
+
+export interface MyListingsQuery {
+  readonly tab: MyListingsTab;
+  readonly q: string;
+  readonly sort: MyListingsSort;
+  readonly page: number;
+}
+
+const VALID_TABS = new Set<MyListingsTab>([
+  'all',
+  'active',
+  'pending',
+  'sold',
+  'expired',
+  'draft',
+]);
+
+const VALID_SORTS = new Set<MyListingsSort>([
+  'newest',
+  'oldest',
+  'price_asc',
+  'price_desc',
+]);
+
+/**
+ * Validates and normalizes `/account/listings` query parameters.
+ */
+export function validateMyListingsQuery(raw: {
+  tab?: string | null | undefined;
+  q?: string | null | undefined;
+  sort?: string | null | undefined;
+  page?: string | number | null | undefined;
+}): MyListingsQuery {
+  const tabCandidate = typeof raw.tab === 'string' ? raw.tab.trim().toLowerCase() : 'all';
+  const tab: MyListingsTab = VALID_TABS.has(tabCandidate as MyListingsTab)
+    ? (tabCandidate as MyListingsTab)
+    : 'all';
+
+  const sortCandidate = typeof raw.sort === 'string' ? raw.sort.trim().toLowerCase() : 'newest';
+  const sort: MyListingsSort = VALID_SORTS.has(sortCandidate as MyListingsSort)
+    ? (sortCandidate as MyListingsSort)
+    : 'newest';
+
+  const q = sanitizePlainText(typeof raw.q === 'string' ? raw.q : '', false).slice(0, 80);
+
+  const parsedPage =
+    typeof raw.page === 'number'
+      ? raw.page
+      : typeof raw.page === 'string'
+        ? Number.parseInt(raw.page, 10)
+        : 1;
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+
+  return { tab, q, sort, page };
+}

@@ -5,12 +5,41 @@ import {
   validateListingInput,
   type ListingSubmissionInput,
   type ListingValidationErrorCode,
+  type MyListingsQuery,
+  type MyListingsTab,
 } from '../validators/listing';
-import type { ListingDetail, ListingSummary, SellerSummary } from './types';
+import type { ListingDetail, ListingStatus, ListingSummary, SellerSummary } from './types';
 
 const LISTING_ID_PATTERN = /^(lst-\d{4,}|[a-f0-9]{24}|[a-z0-9][a-z0-9-]{2,80})$/i;
 const SELL_DRAFT_STORAGE_KEY = 'allmart_sell_draft_v1';
 export const DAILY_POST_LIMIT = 10;
+export const MY_LISTINGS_PAGE_SIZE = 12;
+
+export interface MyListingsCounts {
+  readonly all: number;
+  readonly active: number;
+  readonly pending: number;
+  readonly sold: number;
+  readonly expired: number;
+  readonly draft: number;
+}
+
+export interface MyListingsResult {
+  readonly items: readonly ListingSummary[];
+  readonly counts: MyListingsCounts;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+  readonly totalPages: number;
+}
+
+export type ListingMutationResult =
+  | { readonly ok: true; readonly listing: ListingDetail }
+  | {
+      readonly ok: false;
+      readonly code: 'NOT_FOUND' | 'INVALID_TRANSITION';
+      readonly message: string;
+    };
 
 export interface SellDraftPayload {
   readonly category: ListingCategoryId | '';
@@ -48,6 +77,7 @@ export type CreateListingResult =
 
 const globalStore = globalThis as typeof globalThis & {
   __allmartCreatedListings?: ListingDetail[];
+  __allmartListingOverrides?: Map<string, ListingDetail>;
 };
 
 function getCreatedListings(): ListingDetail[] {
@@ -57,8 +87,19 @@ function getCreatedListings(): ListingDetail[] {
   return globalStore.__allmartCreatedListings;
 }
 
+function getListingOverrides(): Map<string, ListingDetail> {
+  if (!globalStore.__allmartListingOverrides) {
+    globalStore.__allmartListingOverrides = new Map<string, ListingDetail>();
+  }
+  return globalStore.__allmartListingOverrides;
+}
+
 function getAllListings(): readonly ListingDetail[] {
-  return [...getCreatedListings(), ...MOCK_LISTINGS];
+  const overrides = getListingOverrides();
+  const merged = [...getCreatedListings(), ...MOCK_LISTINGS].map(
+    (item) => overrides.get(item.id) ?? item,
+  );
+  return merged;
 }
 
 /**
@@ -269,4 +310,172 @@ export function clearDraft(): void {
   } catch {
     // Ignore storage failures
   }
+}
+
+function matchesTab(status: ListingStatus, tab: MyListingsTab): boolean {
+  switch (tab) {
+    case 'all':
+      return status !== 'archived';
+    case 'active':
+      return status === 'active';
+    case 'pending':
+      return status === 'pending_review';
+    case 'sold':
+      return status === 'sold';
+    case 'expired':
+      return status === 'expired';
+    case 'draft':
+      return status === 'draft';
+  }
+}
+
+/**
+ * Queries listings owned by `ownerId` with tab counts, title search, sorting, and 12-per-page pagination.
+ * TODO: Replace with MongoDB `listings` aggregation/query scoped by `{ sellerId: ownerId, status: { $ne: 'archived' } }`.
+ */
+export async function getAccountListings(
+  ownerId: string,
+  query: MyListingsQuery,
+): Promise<MyListingsResult> {
+  const owned = getAllListings().filter(
+    (item) => item.seller.id === ownerId && item.status !== 'archived',
+  );
+
+  const counts: MyListingsCounts = {
+    all: owned.length,
+    active: owned.filter((i) => i.status === 'active').length,
+    pending: owned.filter((i) => i.status === 'pending_review').length,
+    sold: owned.filter((i) => i.status === 'sold').length,
+    expired: owned.filter((i) => i.status === 'expired').length,
+    draft: owned.filter((i) => i.status === 'draft').length,
+  };
+
+  const normalizedQ = query.q.trim().toLowerCase();
+  const filtered = owned.filter((item) => {
+    if (!matchesTab(item.status, query.tab)) {
+      return false;
+    }
+    if (normalizedQ !== '' && !item.title.toLowerCase().includes(normalizedQ)) {
+      return false;
+    }
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    switch (query.sort) {
+      case 'oldest':
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      case 'price_asc':
+        return a.pricePaise - b.pricePaise;
+      case 'price_desc':
+        return b.pricePaise - a.pricePaise;
+      case 'newest':
+      default:
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+  });
+
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / MY_LISTINGS_PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, query.page), totalPages);
+  const start = (safePage - 1) * MY_LISTINGS_PAGE_SIZE;
+  const items = sorted.slice(start, start + MY_LISTINGS_PAGE_SIZE);
+
+  return {
+    items,
+    counts,
+    page: safePage,
+    pageSize: MY_LISTINGS_PAGE_SIZE,
+    total,
+    totalPages,
+  };
+}
+
+/**
+ * Transitions an active or paused listing owned by `ownerId` to `sold`.
+ * Returns 404 NOT_FOUND for another user's listing, 409 INVALID_TRANSITION otherwise.
+ */
+export async function markListingAsSold(
+  ownerId: string,
+  listingId: string,
+): Promise<ListingMutationResult> {
+  if (!isValidListingId(listingId)) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Listing not found.' };
+  }
+  const existing = getAllListings().find(
+    (item) => item.id === listingId && item.status !== 'archived',
+  );
+  if (!existing || existing.seller.id !== ownerId) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Listing not found.' };
+  }
+  if (existing.status !== 'active' && existing.status !== 'paused') {
+    return {
+      ok: false,
+      code: 'INVALID_TRANSITION',
+      message: 'Only active listings can be marked as sold.',
+    };
+  }
+
+  const updated: ListingDetail = { ...existing, status: 'sold' };
+  getListingOverrides().set(existing.id, updated);
+  return { ok: true, listing: updated };
+}
+
+/**
+ * Renews an expired listing owned by `ownerId` back to `pending_review` (DATABASE-classifieds.md Section 4).
+ */
+export async function renewListing(
+  ownerId: string,
+  listingId: string,
+): Promise<ListingMutationResult> {
+  if (!isValidListingId(listingId)) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Listing not found.' };
+  }
+  const existing = getAllListings().find(
+    (item) => item.id === listingId && item.status !== 'archived',
+  );
+  if (!existing || existing.seller.id !== ownerId) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Listing not found.' };
+  }
+  if (existing.status !== 'expired') {
+    return {
+      ok: false,
+      code: 'INVALID_TRANSITION',
+      message: 'Only expired listings can be renewed.',
+    };
+  }
+
+  const updated: ListingDetail = {
+    ...existing,
+    status: 'pending_review',
+    createdAt: new Date().toISOString(),
+  };
+  getListingOverrides().set(existing.id, updated);
+  return { ok: true, listing: updated };
+}
+
+/**
+ * Soft-deletes a listing owned by `ownerId` by transitioning status to `archived`.
+ */
+export async function softDeleteListing(
+  ownerId: string,
+  listingId: string,
+): Promise<ListingMutationResult> {
+  if (!isValidListingId(listingId)) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Listing not found.' };
+  }
+  const existing = getAllListings().find(
+    (item) => item.id === listingId && item.status !== 'archived',
+  );
+  if (!existing || existing.seller.id !== ownerId) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Listing not found.' };
+  }
+
+  const updated: ListingDetail = { ...existing, status: 'archived' };
+  getListingOverrides().set(existing.id, updated);
+  return { ok: true, listing: updated };
+}
+
+export function resetListingOverridesForTests(): void {
+  getListingOverrides().clear();
 }
