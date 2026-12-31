@@ -219,3 +219,78 @@ export async function processListingImageFile(
     URL.revokeObjectURL(rawUrl);
   }
 }
+
+export const AVATAR_MAX_SIZE_PX = 512;
+
+/**
+ * Center-crops an image to a square and re-encodes on canvas to at most 512x512 px,
+ * stripping EXIF/GPS metadata.
+ */
+export async function processAvatarImageFile(
+  file: File,
+): Promise<
+  | { readonly ok: true; readonly result: ProcessedImageResult }
+  | { readonly ok: false; readonly error: ImageValidationErrorCode }
+> {
+  const metaError = validateImageFileMetadata(file, new Set());
+  if (metaError !== null) {
+    return { ok: false, error: metaError };
+  }
+
+  const fingerprint = getFileFingerprint(file);
+  const rawUrl = URL.createObjectURL(file);
+
+  try {
+    const img = await loadImageDimensions(rawUrl);
+    if (
+      img.naturalWidth < MIN_IMAGE_DIMENSION_PX ||
+      img.naturalHeight < MIN_IMAGE_DIMENSION_PX
+    ) {
+      return { ok: false, error: 'dimensionsTooSmall' };
+    }
+
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = Math.floor((img.naturalWidth - side) / 2);
+    const sy = Math.floor((img.naturalHeight - side) / 2);
+    const targetSize = Math.min(side, AVATAR_MAX_SIZE_PX);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetSize;
+    canvas.height = targetSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { ok: false, error: 'corruptImage' };
+    }
+
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((res) => resolve(res), 'image/webp', REENCODE_QUALITY);
+    });
+    if (!blob) {
+      return { ok: false, error: 'corruptImage' };
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'avatar';
+    const reencodedFile = new File([blob], `${baseName}.webp`, {
+      type: blob.type || 'image/webp',
+      lastModified: Date.now(),
+    });
+
+    return {
+      ok: true,
+      result: {
+        id: `avatar-${Date.now()}`,
+        file: reencodedFile,
+        previewUrl: URL.createObjectURL(reencodedFile),
+        width: targetSize,
+        height: targetSize,
+        fingerprint,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'corruptImage' };
+  } finally {
+    URL.revokeObjectURL(rawUrl);
+  }
+}

@@ -1,0 +1,10 @@
+export { AccountSidebar } from './account-sidebar';
+export { AvatarUploader, type AvatarUploaderProps } from './avatar-uploader';
+export { ChangePasswordForm, type ChangePasswordFormProps } from './change-password-form';
+export { ConnectedAccountsCard, type ConnectedAccountsCardProps } from './connected-accounts-card';
+export { DangerZoneCard, type DangerZoneCardProps } from './danger-zone-card';
+export { DeleteAccountDialog, type DeleteAccountDialogProps } from './delete-account-dialog';
+export { PersonalDetailsForm, type PersonalDetailsFormProps } from './personal-details-form';
+export { PreferencesCard, type PreferencesCardProps } from './preferences-card';
+export { ProfileClient, type ProfileClientProps } from './profile-client';
+export { ProfileHeaderCard, type ProfileHeaderCardProps } from './profile-header-card';

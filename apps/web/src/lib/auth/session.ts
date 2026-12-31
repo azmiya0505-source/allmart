@@ -2,7 +2,9 @@ import { cookies } from 'next/headers';
 import type { NextResponse } from 'next/server';
 import { logServerError } from '../logger';
 import { getRedis } from '../redis';
-import { maskIndianPhone } from './guards';
+import { formatContactDisplay, getInitials, maskEmail } from './mask';
+
+export { formatContactDisplay, getInitials, maskEmail };
 
 export const SESSION_COOKIE_NAME = 'allmart_session';
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -16,6 +18,18 @@ export interface HeaderUser {
   readonly contactDisplay: string | null;
 }
 
+export interface SessionContext {
+  readonly token: string;
+  readonly userId: string;
+  readonly displayName: string;
+  readonly email?: string;
+  readonly phone?: string;
+  readonly avatarUrl: string | null;
+  readonly role: string;
+  readonly accountStatus: string;
+  readonly tokenVersion: number;
+}
+
 interface StoredSession {
   readonly userId: string;
   readonly displayName: string;
@@ -24,41 +38,7 @@ interface StoredSession {
   readonly avatarUrl?: string | null;
   readonly role: string;
   readonly accountStatus: string;
-}
-
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return 'U';
-  }
-  if (parts.length === 1) {
-    return (parts[0] ?? 'U').slice(0, 2).toUpperCase();
-  }
-  const first = parts[0]?.[0] ?? '';
-  const last = parts[parts.length - 1]?.[0] ?? '';
-  return `${first}${last}`.toUpperCase() || 'U';
-}
-
-export function maskEmail(rawEmail: string): string | null {
-  const trimmed = rawEmail.trim();
-  const atIndex = trimmed.indexOf('@');
-  if (atIndex <= 0 || atIndex === trimmed.length - 1) {
-    return null;
-  }
-  const local = trimmed.slice(0, atIndex);
-  const domain = trimmed.slice(atIndex + 1);
-  const prefix = local.slice(0, Math.min(2, local.length));
-  return `${prefix}•••@${domain}`;
-}
-
-export function formatContactDisplay(phone?: string, email?: string): string | null {
-  if (phone && phone.trim() !== '') {
-    return maskIndianPhone(phone);
-  }
-  if (email && email.trim() !== '') {
-    return maskEmail(email);
-  }
-  return null;
+  readonly tokenVersion?: number;
 }
 
 export function toHeaderUser(input: {
@@ -82,6 +62,61 @@ function sessionKey(token: string): string {
   return `session:${token}`;
 }
 
+function userVersionKey(userId: string): string {
+  return `user-token-version:${userId}`;
+}
+
+export async function getUserTokenVersion(userId: string): Promise<number> {
+  const redis = getRedis();
+  const raw = await redis.get<unknown>(userVersionKey(userId));
+  const parsed = raw !== null && raw !== undefined ? Number(raw) : 1;
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+/**
+ * Increments the user's tokenVersion so all other sessions become invalid immediately.
+ * Updates `keepSessionToken` (if provided) to the new version so the current device stays logged in.
+ */
+export async function bumpUserTokenVersion(
+  userId: string,
+  keepSessionToken?: string,
+): Promise<number> {
+  const redis = getRedis();
+  const current = await getUserTokenVersion(userId);
+  const nextVersion = current + 1;
+  await redis.set(userVersionKey(userId), String(nextVersion), { ex: SESSION_TTL_SECONDS });
+
+  if (keepSessionToken) {
+    const raw = await redis.get<unknown>(sessionKey(keepSessionToken));
+    if (raw) {
+      const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as StoredSession;
+      await redis.set(
+        sessionKey(keepSessionToken),
+        JSON.stringify({ ...parsed, tokenVersion: nextVersion }),
+        { ex: SESSION_TTL_SECONDS },
+      );
+    }
+  }
+
+  return nextVersion;
+}
+
+export async function updateActiveSessionFields(
+  token: string,
+  patch: Partial<Pick<StoredSession, 'displayName' | 'email' | 'phone' | 'avatarUrl' | 'accountStatus'>>,
+): Promise<void> {
+  if (!token) return;
+  const redis = getRedis();
+  const raw = await redis.get<unknown>(sessionKey(token));
+  if (!raw) return;
+  const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as StoredSession;
+  const updated: StoredSession = {
+    ...parsed,
+    ...patch,
+  };
+  await redis.set(sessionKey(token), JSON.stringify(updated), { ex: SESSION_TTL_SECONDS });
+}
+
 export async function createSession(user: {
   id: string;
   displayName: string;
@@ -92,6 +127,7 @@ export async function createSession(user: {
   accountStatus: string;
 }): Promise<string> {
   const token = crypto.randomUUID();
+  const tokenVersion = await getUserTokenVersion(user.id);
   const payload: StoredSession = {
     userId: user.id,
     displayName: user.displayName,
@@ -100,6 +136,7 @@ export async function createSession(user: {
     ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
     role: user.role,
     accountStatus: user.accountStatus,
+    tokenVersion,
   };
 
   const redis = getRedis();
@@ -134,10 +171,9 @@ export function clearSessionCookie(response: NextResponse): void {
 }
 
 /**
- * Reads the current authenticated user from the `allmart_session` cookie and Redis session store.
- * Returns only safe, masked fields for client rendering — never password hashes, tokens, or raw contacts.
+ * Returns the full server-side session context (including token and userId) for API route handlers.
  */
-export async function getCurrentUser(): Promise<HeaderUser | null> {
+export async function getSessionContext(): Promise<SessionContext | null> {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -159,20 +195,50 @@ export async function getCurrentUser(): Promise<HeaderUser | null> {
     if (
       parsed.accountStatus === 'suspended' ||
       parsed.accountStatus === 'banned' ||
-      parsed.accountStatus === 'deactivated'
+      parsed.accountStatus === 'deactivated' ||
+      parsed.accountStatus === 'deleted'
     ) {
       return null;
     }
 
-    return toHeaderUser({
-      id: parsed.userId,
+    const currentVersion = await getUserTokenVersion(parsed.userId);
+    const sessionVersion = parsed.tokenVersion ?? 1;
+    if (sessionVersion < currentVersion) {
+      return null;
+    }
+
+    return {
+      token,
+      userId: parsed.userId,
       displayName: parsed.displayName,
-      ...(typeof parsed.phone === 'string' ? { phone: parsed.phone } : {}),
       ...(typeof parsed.email === 'string' ? { email: parsed.email } : {}),
+      ...(typeof parsed.phone === 'string' ? { phone: parsed.phone } : {}),
       avatarUrl: typeof parsed.avatarUrl === 'string' ? parsed.avatarUrl : null,
-    });
+      role: typeof parsed.role === 'string' ? parsed.role : 'user',
+      accountStatus: typeof parsed.accountStatus === 'string' ? parsed.accountStatus : 'active',
+      tokenVersion: sessionVersion,
+    };
   } catch (error) {
-    logServerError('getCurrentUser', error);
+    logServerError('getSessionContext', error);
     return null;
   }
+}
+
+/**
+ * Reads the current authenticated user from the `allmart_session` cookie and Redis session store.
+ * Returns only safe, masked fields for client rendering — never password hashes, tokens, or raw contacts.
+ */
+export async function getCurrentUser(): Promise<HeaderUser | null> {
+  const session = await getSessionContext();
+  if (!session) {
+    return null;
+  }
+
+  return toHeaderUser({
+    id: session.userId,
+    displayName: session.displayName,
+    ...(session.phone ? { phone: session.phone } : {}),
+    ...(session.email ? { email: session.email } : {}),
+    avatarUrl: session.avatarUrl,
+  });
 }
