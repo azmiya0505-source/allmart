@@ -39,7 +39,8 @@ export function ListingDetailClient({ listing, similarListings }: ListingDetailC
   const currentUserId = authPreview?.user?.id ?? null;
   const isOwner = isLoggedIn && currentUserId === listing.seller.id;
 
-  const [isFavourited, setIsFavourited] = useState(listing.isFavourited);
+  const isFavourited = isLoggedIn ? (authPreview?.favouriteIds.has(listing.id) ?? false) : false;
+  const [favouriteError, setFavouriteError] = useState<string | null>(null);
   const [isOfferOpen, setIsOfferOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
 
@@ -63,7 +64,13 @@ export function ListingDetailClient({ listing, similarListings }: ListingDetailC
 
   const handleToggleFavourite = () => {
     requireAuth(() => {
-      setIsFavourited((prev) => !prev);
+      setFavouriteError(null);
+      if (!authPreview) return;
+      void authPreview.toggleFavourite(listing.id, currentPath).then((result) => {
+        if (!result.ok && result.errorMessage) {
+          setFavouriteError(result.errorMessage);
+        }
+      });
     });
   };
 
@@ -94,6 +101,14 @@ export function ListingDetailClient({ listing, similarListings }: ListingDetailC
         </div>
 
         <aside className="min-w-0 space-y-4 desktop:sticky desktop:top-32 desktop:col-span-4">
+          {favouriteError && (
+            <p
+              role="alert"
+              className="rounded-md border border-error bg-error-subtle px-3 py-2 text-body-sm font-medium text-error"
+            >
+              {favouriteError}
+            </p>
+          )}
           <ListingActions
             listingId={listing.id}
             listingTitle={listing.title}

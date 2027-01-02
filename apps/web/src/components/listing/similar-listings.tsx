@@ -18,22 +18,19 @@ export function SimilarListings({ listings, currentPath }: SimilarListingsProps)
   const tSimilar = useTranslations('listing.similar');
   const authPreview = useOptionalAuthPreview();
   const isLoggedIn = authPreview?.isLoggedIn ?? false;
-
-  const [favouritedIds, setFavouritedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [favouriteError, setFavouriteError] = useState<string | null>(null);
 
   if (listings.length === 0) {
     return null;
   }
 
   const handleToggleFavourite = (id: string) => {
-    setFavouritedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
+    if (!authPreview) return;
+    setFavouriteError(null);
+    void authPreview.toggleFavourite(id, currentPath).then((result) => {
+      if (!result.ok && result.errorMessage) {
+        setFavouriteError(result.errorMessage);
       }
-      return next;
     });
   };
 
@@ -43,13 +40,22 @@ export function SimilarListings({ listings, currentPath }: SimilarListingsProps)
         {tSimilar('heading')}
       </h2>
 
+      {favouriteError && (
+        <p
+          role="alert"
+          className="mt-3 rounded-md border border-error bg-error-subtle px-3 py-2 text-body-sm font-medium text-error"
+        >
+          {favouriteError}
+        </p>
+      )}
+
       <div className="mt-4 grid grid-cols-2 gap-3 tablet:grid-cols-2 tablet:gap-4 desktop:grid-cols-4">
         {listings.map((item) => (
           <ListingCard
             key={item.id}
             listing={{
               ...item,
-              isFavourited: isLoggedIn ? favouritedIds.has(item.id) || item.isFavourited : false,
+              isFavourited: isLoggedIn ? (authPreview?.favouriteIds.has(item.id) ?? false) : false,
             }}
             isLoggedIn={isLoggedIn}
             currentPath={currentPath}

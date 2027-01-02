@@ -4,12 +4,15 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import type { HeaderUser } from '../../lib/auth/session';
+import { buildLoginRedirectUrl } from '../../lib/safe-redirect';
 import {
   DEFAULT_LOCATION,
   DEV_PREVIEW_FAVOURITES_COUNT,
@@ -63,6 +66,12 @@ function subscribeAuthPreview(onStoreChange: () => void): () => void {
   };
 }
 
+export interface ToggleFavouriteResult {
+  readonly ok: boolean;
+  readonly isFavourited: boolean;
+  readonly errorMessage?: string;
+}
+
 export interface AuthPreviewState {
   isPreviewMode: boolean;
   isLoggedIn: boolean;
@@ -72,6 +81,9 @@ export interface AuthPreviewState {
   unreadNotificationsCount: number;
   unreadMessagesCount: number;
   favouritesCount: number;
+  favouriteIds: ReadonlySet<string>;
+  toggleFavourite: (listingId: string, currentPath?: string) => Promise<ToggleFavouriteResult>;
+  refreshFavourites: () => Promise<void>;
   setLoggedIn: (next: boolean) => void;
   disablePreviewMode: () => void;
   loginMock: () => void;
@@ -88,6 +100,8 @@ export interface AuthPreviewProviderProps {
   children: ReactNode;
   /** Safe user summary from the real server-side session (`getCurrentUser()`). */
   initialUser?: HeaderUser | null;
+  /** Real server-resolved favourite listing IDs for the authenticated user. */
+  initialFavouriteIds?: readonly string[];
 }
 
 /**
@@ -98,7 +112,9 @@ export interface AuthPreviewProviderProps {
 export function AuthPreviewProvider({
   children,
   initialUser = null,
+  initialFavouriteIds = [],
 }: AuthPreviewProviderProps) {
+  const router = useRouter();
   const isPreviewMode = useSyncExternalStore(
     subscribeAuthPreview,
     () => readStoredFlag(AUTH_PREVIEW_MODE_KEY, false),
@@ -121,6 +137,13 @@ export function AuthPreviewProvider({
   const [previewFavouritesCount, setPreviewFavouritesCount] = useState<number>(
     DEV_PREVIEW_FAVOURITES_COUNT,
   );
+  const [favouriteIds, setFavouriteIds] = useState<ReadonlySet<string>>(
+    () => new Set(initialFavouriteIds),
+  );
+
+  useEffect(() => {
+    setFavouriteIds(new Set(initialFavouriteIds));
+  }, [initialUser?.id, initialFavouriteIds]);
 
   const isPreviewActive = IS_DEV_ENV && isPreviewMode;
 
@@ -175,6 +198,102 @@ export function AuthPreviewProvider({
     [isPreviewActive, isLoggedIn, notifications],
   );
 
+  const refreshFavourites = useCallback(async () => {
+    if (isPreviewActive || initialUser === null) {
+      return;
+    }
+    try {
+      const response = await fetch('/api/favourites', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = (await response.json()) as { ok?: boolean; ids?: readonly string[] };
+      if (data.ok && Array.isArray(data.ids)) {
+        setFavouriteIds(new Set(data.ids));
+      }
+    } catch {
+      // Leave current client state unchanged on transient refresh failures.
+    }
+  }, [isPreviewActive, initialUser]);
+
+  const toggleFavourite = useCallback(
+    async (listingId: string, currentPath = '/'): Promise<ToggleFavouriteResult> => {
+      if (!isLoggedIn) {
+        router.push(buildLoginRedirectUrl(currentPath));
+        return { ok: false, isFavourited: false };
+      }
+
+      const wasFavourited = favouriteIds.has(listingId);
+      const nextFavourited = !wasFavourited;
+
+      if (isPreviewActive) {
+        setFavouriteIds((prev) => {
+          const next = new Set(prev);
+          if (nextFavourited) next.add(listingId);
+          else next.delete(listingId);
+          return next;
+        });
+        setPreviewFavouritesCount((prev) =>
+          Math.max(0, nextFavourited ? prev + 1 : prev - 1),
+        );
+        return { ok: true, isFavourited: nextFavourited };
+      }
+
+      // Optimistic update shared across header badge, listing cards, and item detail page.
+      setFavouriteIds((prev) => {
+        const next = new Set(prev);
+        if (nextFavourited) next.add(listingId);
+        else next.delete(listingId);
+        return next;
+      });
+
+      try {
+        const response = await fetch(`/api/favourites/${encodeURIComponent(listingId)}`, {
+          method: nextFavourited ? 'POST' : 'DELETE',
+        });
+
+        if (response.status === 401) {
+          setFavouriteIds((prev) => {
+            const next = new Set(prev);
+            if (wasFavourited) next.add(listingId);
+            else next.delete(listingId);
+            return next;
+          });
+          router.push(buildLoginRedirectUrl(currentPath));
+          return { ok: false, isFavourited: wasFavourited };
+        }
+
+        const data = (await response.json()) as { ok?: boolean; message?: string };
+        if (!response.ok || !data.ok) {
+          setFavouriteIds((prev) => {
+            const next = new Set(prev);
+            if (wasFavourited) next.add(listingId);
+            else next.delete(listingId);
+            return next;
+          });
+          return {
+            ok: false,
+            isFavourited: wasFavourited,
+            errorMessage: data.message ?? 'Could not update favourites. Please try again.',
+          };
+        }
+
+        return { ok: true, isFavourited: nextFavourited };
+      } catch {
+        setFavouriteIds((prev) => {
+          const next = new Set(prev);
+          if (wasFavourited) next.add(listingId);
+          else next.delete(listingId);
+          return next;
+        });
+        return {
+          ok: false,
+          isFavourited: wasFavourited,
+          errorMessage: 'Could not update favourites. Please try again.',
+        };
+      }
+    },
+    [favouriteIds, isLoggedIn, isPreviewActive, router],
+  );
+
   const value = useMemo<AuthPreviewState>(
     () => ({
       isPreviewMode: isPreviewActive,
@@ -184,7 +303,16 @@ export function AuthPreviewProvider({
       notifications,
       unreadNotificationsCount,
       unreadMessagesCount: isPreviewActive && isLoggedIn ? previewMessagesCount : 0,
-      favouritesCount: isPreviewActive && isLoggedIn ? previewFavouritesCount : 0,
+      favouritesCount: isPreviewActive
+        ? isLoggedIn
+          ? previewFavouritesCount
+          : 0
+        : isLoggedIn
+          ? favouriteIds.size
+          : 0,
+      favouriteIds: isLoggedIn ? favouriteIds : new Set<string>(),
+      toggleFavourite,
+      refreshFavourites,
       setLoggedIn,
       disablePreviewMode,
       loginMock,
@@ -203,6 +331,9 @@ export function AuthPreviewProvider({
       unreadNotificationsCount,
       previewMessagesCount,
       previewFavouritesCount,
+      favouriteIds,
+      toggleFavourite,
+      refreshFavourites,
       setLoggedIn,
       disablePreviewMode,
       loginMock,

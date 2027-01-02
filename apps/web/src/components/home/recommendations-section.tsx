@@ -23,12 +23,13 @@ export function RecommendationsSection() {
   const tRecs = useTranslations('home.recommendations');
   const tBanner = useTranslations('home.postAdBanner');
   const tLocations = useTranslations('locations');
-  const { isLoggedIn, location } = useAuthPreview();
+  const { isLoggedIn, location, favouriteIds, toggleFavourite } = useAuthPreview();
 
   const [listings, setListings] = useState<readonly ListingSummary[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<ApiErrorPayload | null>(null);
+  const [favouriteError, setFavouriteError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
   const cityLabel = location.presetKey ? tLocations(location.presetKey) : location.city;
@@ -70,25 +71,31 @@ export function RecommendationsSection() {
   }, [location.id, reloadToken, tRecs]);
 
   const sortedListings = useMemo(() => {
-    const copy = [...listings];
+    const withFavState = listings.map((item) => ({
+      ...item,
+      isFavourited: isLoggedIn ? favouriteIds.has(item.id) : false,
+    }));
     if (sortBy === 'price_asc') {
-      return copy.sort((a, b) => a.pricePaise - b.pricePaise);
+      return withFavState.sort((a, b) => a.pricePaise - b.pricePaise);
     }
     if (sortBy === 'price_desc') {
-      return copy.sort((a, b) => b.pricePaise - a.pricePaise);
+      return withFavState.sort((a, b) => b.pricePaise - a.pricePaise);
     }
-    return copy.sort(
+    return withFavState.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
-  }, [listings, sortBy]);
+  }, [listings, sortBy, isLoggedIn, favouriteIds]);
 
-  const handleToggleFavourite = useCallback((listingId: string) => {
-    setListings((prev) =>
-      prev.map((item) =>
-        item.id === listingId ? { ...item, isFavourited: !item.isFavourited } : item,
-      ),
-    );
-  }, []);
+  const handleToggleFavourite = useCallback(
+    async (listingId: string) => {
+      setFavouriteError(null);
+      const result = await toggleFavourite(listingId, '/');
+      if (!result.ok && result.errorMessage) {
+        setFavouriteError(result.errorMessage);
+      }
+    },
+    [toggleFavourite],
+  );
 
   const handleRetry = useCallback(() => {
     setReloadToken((prev) => prev + 1);
@@ -124,6 +131,15 @@ export function RecommendationsSection() {
         </div>
       </div>
 
+      {favouriteError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-md border border-error bg-error-subtle px-3 py-2 text-body-sm font-medium text-error"
+        >
+          {favouriteError}
+        </p>
+      )}
+
       <ListingGrid
         listings={sortedListings}
         isLoading={isLoading}
@@ -132,7 +148,7 @@ export function RecommendationsSection() {
         cityLabel={cityLabel}
         currentPath="/"
         onRetry={handleRetry}
-        onToggleFavourite={handleToggleFavourite}
+        onToggleFavourite={(id) => void handleToggleFavourite(id)}
         promoIndex={5}
         promoSlot={
           <PostAdBanner

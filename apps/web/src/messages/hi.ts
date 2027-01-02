@@ -1043,4 +1043,37 @@ export const hi: AppMessages = {
       resultsAnnouncement: '{tab} में {count} सौदे दिखाए जा रहे हैं',
     },
   },
+  favourites: {
+    heading: 'पसंदीदा',
+    count: '{count} सहेजे गए',
+    sort: {
+      label: 'पसंदीदा क्रमबद्ध करें',
+      recent: 'हाल ही में सहेजे गए',
+      priceAsc: 'कीमत: कम से ज़्यादा',
+      priceDesc: 'कीमत: ज़्यादा से कम',
+    },
+    filterLabel: 'श्रेणी के अनुसार फ़िल्टर करें',
+    filterAll: 'सभी श्रेणियाँ',
+    removedBanner: 'आइटम हटाया गया: "{title}"',
+    restoredStatus: 'पसंदीदा में वापस जोड़ा गया: "{title}"',
+    undo: 'पूर्ववत करें',
+    dismiss: 'संदेश बंद करें',
+    statuses: {
+      sold: 'बिक चुका है',
+      expired: 'समाप्त',
+      removed: 'हटाया गया',
+      inactive: 'निष्क्रिय',
+    },
+    empty: {
+      title: 'अभी कोई पसंदीदा आइटम नहीं है',
+      description: 'बाद में देखने के लिए किसी भी विज्ञापन पर हार्ट आइकन टैप करें।',
+      browseItems: 'सामान देखें',
+    },
+    error: {
+      title: 'पसंदीदा लोड नहीं हो सके',
+      description: 'आपके सहेजे गए आइटम लोड करते समय कुछ गलत हो गया।',
+      retry: 'पुनः प्रयास करें',
+      toggleFailed: 'पसंदीदा अपडेट नहीं हो सका। कृपया पुनः प्रयास करें।',
+    },
+  },
 };

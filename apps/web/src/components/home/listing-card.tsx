@@ -21,6 +21,10 @@ export interface ListingCardProps {
   isPriority?: boolean;
   /** Optional explicit reference timestamp for deterministic relative-time rendering in tests. */
   now?: Date;
+  /** Optional status label for unavailable listings (e.g. Sold, Expired, Removed). */
+  statusBadgeLabel?: string;
+  /** Visually mutes unavailable listings (e.g. on Favourites page) while keeping removal active. */
+  isMuted?: boolean;
   className?: string;
 }
 
@@ -43,6 +47,8 @@ export function ListingCard({
   onToggleFavourite,
   isPriority = false,
   now,
+  statusBadgeLabel,
+  isMuted = false,
   className,
 }: ListingCardProps) {
   const router = useRouter();
@@ -94,7 +100,10 @@ export function ListingCard({
 
       <Link
         href={`/item/${listing.id}`}
-        className="flex h-full flex-col rounded-md focus-visible:outline-offset-[-2px]"
+        className={cn(
+          'flex h-full flex-col rounded-md focus-visible:outline-offset-[-2px]',
+          isMuted && 'opacity-70',
+        )}
       >
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-subtle">
           {hasImageError ? (
@@ -119,11 +128,17 @@ export function ListingCard({
             />
           )}
 
-          {listing.isFeatured && (
-            <span className="absolute left-2 top-2 inline-flex min-h-6 items-center gap-1 rounded-sm border border-warning bg-warning-subtle px-2 py-0.5 text-caption font-bold text-warning">
-              <Star className="size-3 fill-current" aria-hidden="true" />
-              <span>{tRecs('featuredBadge')}</span>
+          {statusBadgeLabel ? (
+            <span className="absolute left-2 top-2 inline-flex min-h-6 items-center rounded-sm border border-border-strong bg-surface px-2 py-0.5 text-caption font-bold text-ink">
+              {statusBadgeLabel}
             </span>
+          ) : (
+            listing.isFeatured && (
+              <span className="absolute left-2 top-2 inline-flex min-h-6 items-center gap-1 rounded-sm border border-warning bg-warning-subtle px-2 py-0.5 text-caption font-bold text-warning">
+                <Star className="size-3 fill-current" aria-hidden="true" />
+                <span>{tRecs('featuredBadge')}</span>
+              </span>
+            )
           )}
         </div>
 

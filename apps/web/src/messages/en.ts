@@ -1043,6 +1043,39 @@ export const en = {
       resultsAnnouncement: 'Showing {count} deals in {tab}',
     },
   },
+  favourites: {
+    heading: 'Favourites',
+    count: '{count} saved',
+    sort: {
+      label: 'Sort favourites',
+      recent: 'Recently saved',
+      priceAsc: 'Price: Low to high',
+      priceDesc: 'Price: High to low',
+    },
+    filterLabel: 'Filter favourites by category',
+    filterAll: 'All categories',
+    removedBanner: 'Item removed: "{title}"',
+    restoredStatus: 'Restored to favourites: "{title}"',
+    undo: 'Undo',
+    dismiss: 'Dismiss message',
+    statuses: {
+      sold: 'Sold',
+      expired: 'Expired',
+      removed: 'Removed',
+      inactive: 'Inactive',
+    },
+    empty: {
+      title: 'No favourites yet',
+      description: 'Tap the heart icon on any listing to save it here for later.',
+      browseItems: 'Browse items',
+    },
+    error: {
+      title: 'Could not load favourites',
+      description: 'Something went wrong while loading your saved items.',
+      retry: 'Retry',
+      toggleFailed: 'Could not update favourites. Please try again.',
+    },
+  },
 } as const;
 
 type DeepString<T> = {
