@@ -84,6 +84,7 @@ export interface AuthPreviewState {
   favouriteIds: ReadonlySet<string>;
   toggleFavourite: (listingId: string, currentPath?: string) => Promise<ToggleFavouriteResult>;
   refreshFavourites: () => Promise<void>;
+  setUnreadMessagesCount: (count: number) => void;
   setLoggedIn: (next: boolean) => void;
   disablePreviewMode: () => void;
   loginMock: () => void;
@@ -102,6 +103,8 @@ export interface AuthPreviewProviderProps {
   initialUser?: HeaderUser | null;
   /** Real server-resolved favourite listing IDs for the authenticated user. */
   initialFavouriteIds?: readonly string[];
+  /** Real server-resolved unread message count for the authenticated user. */
+  initialUnreadMessagesCount?: number;
 }
 
 /**
@@ -113,6 +116,7 @@ export function AuthPreviewProvider({
   children,
   initialUser = null,
   initialFavouriteIds = [],
+  initialUnreadMessagesCount = 0,
 }: AuthPreviewProviderProps) {
   const router = useRouter();
   const isPreviewMode = useSyncExternalStore(
@@ -140,10 +144,21 @@ export function AuthPreviewProvider({
   const [favouriteIds, setFavouriteIds] = useState<ReadonlySet<string>>(
     () => new Set(initialFavouriteIds),
   );
+  const [realUnreadMessagesCount, setRealUnreadMessagesCount] = useState<number>(
+    initialUnreadMessagesCount,
+  );
 
   useEffect(() => {
     setFavouriteIds(new Set(initialFavouriteIds));
   }, [initialUser?.id, initialFavouriteIds]);
+
+  useEffect(() => {
+    setRealUnreadMessagesCount(initialUnreadMessagesCount);
+  }, [initialUser?.id, initialUnreadMessagesCount]);
+
+  const setUnreadMessagesCount = useCallback((count: number) => {
+    setRealUnreadMessagesCount(Math.max(0, count));
+  }, []);
 
   const isPreviewActive = IS_DEV_ENV && isPreviewMode;
 
@@ -302,7 +317,13 @@ export function AuthPreviewProvider({
       location,
       notifications,
       unreadNotificationsCount,
-      unreadMessagesCount: isPreviewActive && isLoggedIn ? previewMessagesCount : 0,
+      unreadMessagesCount: isPreviewActive
+        ? isLoggedIn
+          ? previewMessagesCount
+          : 0
+        : isLoggedIn
+          ? realUnreadMessagesCount
+          : 0,
       favouritesCount: isPreviewActive
         ? isLoggedIn
           ? previewFavouritesCount
@@ -313,6 +334,7 @@ export function AuthPreviewProvider({
       favouriteIds: isLoggedIn ? favouriteIds : new Set<string>(),
       toggleFavourite,
       refreshFavourites,
+      setUnreadMessagesCount,
       setLoggedIn,
       disablePreviewMode,
       loginMock,
@@ -330,10 +352,12 @@ export function AuthPreviewProvider({
       notifications,
       unreadNotificationsCount,
       previewMessagesCount,
+      realUnreadMessagesCount,
       previewFavouritesCount,
       favouriteIds,
       toggleFavourite,
       refreshFavourites,
+      setUnreadMessagesCount,
       setLoggedIn,
       disablePreviewMode,
       loginMock,

@@ -9,6 +9,7 @@ import { Container } from '../components/layout/container';
 import { getCurrentUser } from '../lib/auth/session';
 import { cn } from '../lib/cn';
 import { getFavouriteIds } from '../lib/favourites';
+import { getTotalUnreadMessages } from '../lib/messages';
 import { en } from '../messages/en';
 import '../styles/globals.css';
 
@@ -50,7 +51,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     getCurrentUser(),
   ]);
 
-  const initialFavouriteIds = currentUser ? await getFavouriteIds(currentUser.id) : [];
+  const [initialFavouriteIds, initialUnreadMessagesCount] = currentUser
+    ? await Promise.all([
+        getFavouriteIds(currentUser.id),
+        getTotalUnreadMessages(
+          currentUser.id,
+          currentUser.name.trim().split(/\s+/)[0] || 'You',
+        ),
+      ])
+    : [[], 0];
 
   return (
     <html
@@ -68,6 +77,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <AuthPreviewProvider
             initialUser={currentUser}
             initialFavouriteIds={initialFavouriteIds}
+            initialUnreadMessagesCount={initialUnreadMessagesCount}
           >
             <Header />
             <main id="main-content" tabIndex={-1} className="flex-1 py-6">
